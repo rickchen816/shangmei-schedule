@@ -3,7 +3,7 @@
 <title>尚美線上排班</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1d4f9c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="線上排班">
-<link rel="icon" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<script src="config.js"></script><link rel="icon" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b1420);--ink:light-dark(#14233a,#e8eff8);--dim:light-dark(#50627d,#9fb1c9);--line:light-dark(#d3deec,#2a3b54);--pan:light-dark(#edf4fc,#142238);--top:light-dark(#1d4f9c,#12315f);--pri:light-dark(#1d4f9c,#8dbcff);--prit:light-dark(#fff,#08203f);--bad:light-dark(#b3122b,#ff8d9b);--badb:light-dark(#fde8eb,#43161e);--am:light-dark(#ffe08a,#6d5312);--no:light-dark(#ffd0bb,#70402b);--ev:light-dark(#d3d6fa,#3a3f86);--fu:light-dark(#ff9d7a,#a34a2a);--lv:light-dark(#dfe5ee,#2e3c52);--sa:light-dark(#d3e8ff,#1c3f69);--su:light-dark(#fbcfd9,#622a3b);--ho:light-dark(#b5213f,#c73a57);--sp:light-dark(#7fb8f8,#2768b4);--tr:light-dark(#ecc3f3,#74387f);--ty:light-dark(#53637a,#75879f)}
@@ -423,11 +423,11 @@ $('main').addEventListener('change',e=>{const f=e.target.dataset.fin;if(!f)retur
 $('main').addEventListener('toggle',e=>{if(e.target.id==='sum')U.sum=e.target.open?1:0},true);
 
 /* ---------- 雲端同步（Google 試算表） ---------- */
-const API='__API__';
+const API=String(window.SM_API||'');
 const store={get(k){try{return localStorage.getItem(k)||''}catch{return''}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}};
 const R={tok:store.get('sm_tok'),me:null,rev:-1,ver:{},q:[],busy:0,syncing:0,subs:{},docs:{},err:''};
 function stat2(t,err){$('st').textContent=t||'板橋尚美牙醫診所';$('st').className=err?'err':''}
-async function call(action,data={}){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),90000);let x;
+async function call(action,data={}){if(!API)throw new Error('系統還沒設定完成，請找主管');const ac=new AbortController(),t=setTimeout(()=>ac.abort(),90000);let x;
   try{const h=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,data,token:R.tok}),signal:ac.signal});x=await h.json()}
   catch(e){throw Object.assign(new Error('連不上雲端，請確認網路後再試'),{net:1})}finally{clearTimeout(t)}
   if(!x.ok){if(x.error==='auth'){signOut('登入已過期，請重新登入');throw new Error('請重新登入')}
@@ -479,7 +479,7 @@ function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋�
   return[A,B,S]}
 
 async function start(){db={doc:p=>({set:v=>queue(p,cp(v)),delete:()=>queue(p,null)})};
-  if(R.tok){try{const c=JSON.parse(store.get('sm_data')||'null');if(c?.me){R.me=c.me;U.who=c.me.mgr?'mgr':c.me.id;R.docs=c.docs;stat2('更新中…');spread()}}catch{}}render();if(!R.tok)fetch(API,{mode:'no-cors'}).catch(()=>{});
+  if(R.tok){try{const c=JSON.parse(store.get('sm_data')||'null');if(c?.me){R.me=c.me;U.who=c.me.mgr?'mgr':c.me.id;R.docs=c.docs;stat2('更新中…');spread()}}catch{}}render();if(!R.tok&&API)fetch(API,{mode:'no-cors'}).catch(()=>{});
   await sync(1);if(R.me?.must&&!$('dlg').open){sh={k:'pw',must:1};openSheet()}
   setInterval(()=>document.visibilityState==='visible'&&sync(),60000);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&sync());addEventListener('online',()=>sync());
   addEventListener('beforeunload',e=>{if(R.busy||R.q.length)e.preventDefault()})}
