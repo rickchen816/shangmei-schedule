@@ -11,7 +11,7 @@ const PRIVATE = ['生理假', '家庭照顧假', '公傷假', '產檢假', '陪�
 
 /** 第一次安裝時，在上方選這個函式按「執行」，完成授權。 */
 function authorize() {
-  const f = folder_();
+  const f = outFolder_();
   UrlFetchApp.getRequest('https://docs.google.com/');
   Logger.log('授權完成，班表會匯出到雲端硬碟資料匣：' + f.getName());
 }
@@ -262,11 +262,25 @@ function folder_() {
   const it = DriveApp.getFoldersByName('線上排班');
   return it.hasNext() ? it.next() : DriveApp.createFolder('線上排班');
 }
+/** 匯出的班表放在「線上排班／尚美排班表」，可以單獨分享；系統資料留在外層，不會一起分享出去。 */
+const OUT = '尚美排班表';
+function outFolder_() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('OUT_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const root = folder_(), it = root.getFoldersByName(OUT), f = it.hasNext() ? it.next() : root.createFolder(OUT);
+  p.setProperty('OUT_FOLDER', f.getId());
+  return f;
+}
+function sheetIn_(folder, name) {
+  const it = folder.getFilesByName(name);
+  while (it.hasNext()) { const f = it.next(); if (f.getMimeType() === 'application/vnd.google-apps.spreadsheet') return f; }
+  return null;
+}
 function export_(d) {
   if (!/^\d{4}-\d{2}$/.test(d.ym || '') || !Array.isArray(d.sheets) || !d.sheets.length) throw new Error('沒有可以匯出的班表');
-  const folder = folder_(), name = '尚美排班表_' + d.ym, it = folder.getFilesByName(name);
-  let file = null, ss;
-  while (it.hasNext()) { const f = it.next(); if (f.getMimeType() === 'application/vnd.google-apps.spreadsheet') { file = f; break; } }
+  const folder = outFolder_(), name = '尚美排班表_' + d.ym;
+  let file = sheetIn_(folder, name), ss;
+  if (!file && (file = sheetIn_(folder_(), name))) file.moveTo(folder);
   if (file) ss = SpreadsheetApp.openById(file.getId());
   else { ss = SpreadsheetApp.create(name); file = DriveApp.getFileById(ss.getId()); file.moveTo(folder); ss.setSpreadsheetTimeZone(TZ); }
   const old = ss.getSheets(), tag = '~' + Date.now();
