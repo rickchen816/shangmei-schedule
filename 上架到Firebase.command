@@ -14,9 +14,21 @@ echo "=============================="
 API=$(sed -n "s/^window\.SM_API='\(.*\)';.*/\1/p" public/config.js)
 RE='^https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec$'
 if ! [[ "$API" =~ $RE ]]; then
-  echo; echo "還沒有後端網址。請貼上 Apps Script 的網址（/exec 結尾），再按 Enter："
-  read -r API; API="$(echo "$API" | tr -d '[:space:]')"
-  [[ "$API" =~ $RE ]] || fail "網址格式不對，要像 https://script.google.com/macros/s/……/exec"
+  echo; echo "還差一個「後端網址」，要先在 Google 的程式編輯頁按「部署」才會有。"
+  echo "它的開頭是 https://script.google.com/macros/s/，結尾是 /exec"
+  echo "（不是 shangmei-schedule.web.app，那是上架完成後給大家用的網址）"
+  for n in 1 2 3 4 5; do
+    echo; read -r -p "請貼上後端網址，再按 Enter：" API; API="$(printf '%s' "$API" | tr -d '[:space:]')"
+    [[ "$API" =~ $RE ]] && break
+    case "$API" in
+      *web.app*) echo "這是上架後的網址，不是後端網址，請再貼一次。";;
+      *script.google.com/home*|*/edit*) echo "這是程式編輯頁的網址。請在那一頁按「部署」，複製「網頁應用程式」下面的網址。";;
+      *docs.google.com*) echo "這是試算表的網址，不是後端網址，請再貼一次。";;
+      */dev) echo "這是測試用的網址，請複製 /exec 結尾的那一個。";;
+      *) echo "網址格式不對，請再貼一次。";;
+    esac
+  done
+  [[ "$API" =~ $RE ]] || fail "還沒有正確的後端網址，這次先不上架。"
   printf "// 後端網址（Apps Script 部署後的 /exec 網址）。由「上架到Firebase.command」填入。\nwindow.SM_API='%s';\n" "$API" > public/config.js
 fi
 echo; echo "① 檢查後端…"
