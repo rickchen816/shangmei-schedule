@@ -533,7 +533,7 @@ function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋�
   const dc=d=>hol(M.ym,d)?'#f6b4c0':wd(M.ym,d)===0?'#fbcfd9':wd(M.ym,d)===6?'#d3e8ff':'#ffffff',sheet=(name,t,head,w,fc=1)=>({name,rows:[[ttl+' '+t+tail],[stamp],head],bg:[['#ffffff'],['#ffffff'],head.map(()=>HC)],head:2,w,fc,red:[]}),add=(S,r,b)=>{S.rows.push(r);S.bg.push(b||r.map(()=>'#ffffff'))};
   const A=sheet('月班表','班表',['日期','星期',...st.map(s=>s.name),'備註'],[64,48,...st.map(()=>72),150],2),X=st.map(s=>nums(M,s));
   for(const d of ds){const cl=closed(M,d),c=st.map(s=>cl?'':cellOf(M,s.id,d)),sp=spT(M,d),note=[sp?sp[1]:cl&&cl!=='週日'?'休診：'+cl:hol(M.ym,d)||''].filter(Boolean).join('、');c.forEach((v,i)=>{if(v==='颱風假')A.red.push([A.rows.length+1,i+3])});
-    add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(v=>cl?'休診':show(v)),note],[dc(d),dc(d),...c.map(v=>cl?'#eceff4':KC[kind(v)]),'#ffffff'])}
+    const su=wd(M.ym,d)===0;add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(v=>cl?'休診':show(v)),note],su?Array(c.length+3).fill('#f4c2cf'):[dc(d),dc(d),...c.map(v=>cl?'#eceff4':KC[kind(v)]),'#ffffff'])}
   const ft=(t,f)=>add(A,[t,'',...X.map(f),''],[HC,HC,...X.map(()=>'#f5f9fe'),'#ffffff']);ft('應上診',q=>q.due);ft('已排診',q=>q.x.t);ft('還差診',q=>Math.max(0,q.x.owe));ft('全天班',q=>q.x.full);ft('已休天',q=>q.x.off);ft('應休天',q=>q.x.offT);
   const WK=[];for(const d of ds){if(wd(M.ym,d)===0&&closed(M,d))continue;const k=weekNo(M.ym,d);if(!WK.length||WK.at(-1).k!==k)WK.push({k,d:[]});WK.at(-1).d.push(d)}
   const blk=(d,s)=>{const cl=closed(M,d);if(cl)return s==='早'?[['休診',cl==='週日'?'':cl]]:[];const R0=roles(M,d,s),D0=drs(M,d,s);if(!R0.list.length&&!D0.length)return[];const o=[],grp=(k,lab)=>R0.list.filter(x=>x.r===k&&!x.dr).forEach((x,i)=>o.push([i?'':lab,nm(x.id)+(x.jr?'（初階）':'')]));
