@@ -306,6 +306,7 @@ function fill_(sh, x) {
   sh.getRange(1, 1, 1, C).setFontSize(14).setFontWeight('bold').setHorizontalAlignment('left').setWrap(false);
   sh.getRange(2, 1, 1, C).setHorizontalAlignment('left').setWrap(false);
   sh.getRange(x.head + 1, 1, 1, C).setFontWeight('bold');
+  if (x.fg) x.fg.forEach((r, i) => { if (r) sh.getRange(i + 1, 1, 1, r.length).setFontColors([r]); });
   (x.red || []).forEach(p => sh.getRange(p[0], p[1]).setFontColor('#ffffff'));
   (x.w || []).forEach((w, i) => sh.setColumnWidth(i + 1, w));
   (x.bd || []).forEach(p => sh.getRange(p[0], p[1]).setFontWeight('bold'));
