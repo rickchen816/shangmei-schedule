@@ -308,6 +308,7 @@ function fill_(sh, x) {
   sh.getRange(x.head + 1, 1, 1, C).setFontWeight('bold');
   (x.red || []).forEach(p => sh.getRange(p[0], p[1]).setFontColor('#ffffff'));
   (x.w || []).forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  (x.bd || []).forEach(p => sh.getRange(p[0], p[1]).setFontWeight('bold'));
   (x.mg || []).forEach(m => sh.getRange(m[0], m[1], m[2], m[3]).merge());
   (x.bx || []).forEach(m => sh.getRange(m[0], m[1], m[2], m[3]).setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM));
   sh.setFrozenRows(x.head + 1); sh.setFrozenColumns(x.fc || 1);
