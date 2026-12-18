@@ -304,9 +304,12 @@ function fill_(sh, x) {
     .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true).setFontSize(11);
   g.offset(x.head, 0, R - x.head).setBorder(true, true, true, true, true, true, '#c9d5e5', SpreadsheetApp.BorderStyle.SOLID);
   sh.getRange(1, 1, 1, C).setFontSize(14).setFontWeight('bold').setHorizontalAlignment('left').setWrap(false);
+  sh.getRange(2, 1, 1, C).setHorizontalAlignment('left').setWrap(false);
   sh.getRange(x.head + 1, 1, 1, C).setFontWeight('bold');
   (x.red || []).forEach(p => sh.getRange(p[0], p[1]).setFontColor('#ffffff'));
   (x.w || []).forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  (x.mg || []).forEach(m => sh.getRange(m[0], m[1], m[2], m[3]).merge());
+  (x.bx || []).forEach(m => sh.getRange(m[0], m[1], m[2], m[3]).setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM));
   sh.setFrozenRows(x.head + 1); sh.setFrozenColumns(x.fc || 1);
 }
 

@@ -535,13 +535,19 @@ function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋�
   for(const d of ds){const cl=closed(M,d),c=st.map(s=>cl?'':cellOf(M,s.id,d)),sp=spT(M,d),note=[sp?sp[1]:cl&&cl!=='週日'?'休診：'+cl:hol(M.ym,d)||''].filter(Boolean).join('、');c.forEach((v,i)=>{if(v==='颱風假')A.red.push([A.rows.length+1,i+3])});
     add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(v=>cl?'休診':show(v)),note],[dc(d),dc(d),...c.map(v=>cl?'#eceff4':KC[kind(v)]),'#ffffff'])}
   const ft=(t,f)=>add(A,[t,'',...X.map(f),''],[HC,HC,...X.map(()=>'#f5f9fe'),'#ffffff']);ft('應上診',q=>q.due);ft('已排診',q=>q.x.t);ft('還差診',q=>Math.max(0,q.x.owe));ft('全天班',q=>q.x.full);ft('已休天',q=>q.x.off);ft('應休天',q=>q.x.offT);
-  const B=sheet('每日分工','每日分工',['日期','星期','班別','看診醫師（跟診助理）','櫃檯','流動','諮詢','支援','還缺'],[64,48,48,260,150,110,110,130,110],3);
-  for(const d of ds){const cl=closed(M,d);if(cl){if(cl!=='週日')add(B,[md(M.ym,d),WD[wd(M.ym,d)],'','休診：'+cl,'','','','',''],[dc(d),dc(d),...Array(7).fill('#eceff4')]);continue}
-    for(const s of SH){const R0=roles(M,d,s),D0=drs(M,d,s);if(!R0.list.length&&!D0.length)continue;const g=k=>R0.list.filter(x=>x.r===k&&!x.dr).map(x=>nm(x.id)+(x.jr?'（初階）':'')).join('、');
-      add(B,[md(M.ym,d),WD[wd(M.ym,d)],s,D0.map(i=>nm(i)+'（'+(R0.list.filter(x=>x.dr===i).map(x=>nm(x.id)+(x.jr?'新人':'')).join('、')||'未排')+'）').join('、'),g('櫃檯'),g('流動'),g('諮詢'),R0.list.filter(x=>!x.dr&&!['櫃檯','流動','諮詢'].includes(x.r)).map(x=>nm(x.id)).join('、'),Object.entries((R0.miss||[]).reduce((a,x)=>{const k=typeof x==='string'?x:x.r;a[k]=(a[k]||0)+1;return a},{})).map(([k,v])=>k+v+'位').join('、')],[dc(d),dc(d),KC['ANE'[SH.indexOf(s)]],...Array(6).fill('#ffffff')])}}
+  const WK=[];for(const d of ds){if(wd(M.ym,d)===0&&closed(M,d))continue;const k=weekNo(M.ym,d);if(!WK.length||WK.at(-1).k!==k)WK.push({k,d:[]});WK.at(-1).d.push(d)}
+  const blk=(d,s)=>{const cl=closed(M,d);if(cl)return s==='早'?[['休診',cl==='週日'?'':cl]]:[];const R0=roles(M,d,s),D0=drs(M,d,s);if(!R0.list.length&&!D0.length)return[];const o=[],grp=(k,lab)=>R0.list.filter(x=>x.r===k&&!x.dr).forEach((x,i)=>o.push([i?'':lab,nm(x.id)+(x.jr?'（初階）':'')]));
+    grp('櫃檯','櫃檯');D0.forEach(i=>{const A=R0.list.filter(x=>x.dr===i).sort((x,y)=>!!x.jr-!!y.jr);if(!A.length)o.push([nm(i),'還沒排']);A.forEach((x,j)=>o.push([j?'':nm(i),nm(x.id)+(x.jr?'（新人）':'')]))});grp('流動','流動');grp('諮詢','諮詢');R0.list.filter(x=>!x.dr&&!['櫃檯','流動','諮詢'].includes(x.r)).forEach((x,i)=>o.push([i?'':'支援',nm(x.id)]));
+    const ms=Object.entries((R0.miss||[]).reduce((a,x)=>{const k=typeof x==='string'?x:x.r;a[k]=(a[k]||0)+1;return a},{})).map(([k,v])=>k+v+'位').join('、');if(ms)o.push(['還缺',ms]);return o};
+  const chg=d=>{if(closed(M,d))return[];const o=[];for(const s of st){const c=cellOf(M,s.id,d),l=M.sl?.[d]?.[s.id];if(!isW(c))o.push([s.name,show(c)]);else if(l&&!l.full)o.push([s.name,l.t+'（'+l.s.join('')+'）'])}return o};
+  const WS=WK.map((w,k)=>{const W=w.d,a=W[0],b=W.at(-1),S={name:`第${k+1}週（${a}-${b}日）`,rows:[[`${ttl} 班表　${md(M.ym,a)}～${md(M.ym,b)}${tail}`],[stamp]],bg:[['#ffffff'],['#ffffff']],head:2,w:[64,...W.flatMap(()=>[84,112])],fc:1,red:[],mg:[],bx:[]};
+    add(S,['',...W.flatMap(d=>[md(M.ym,d)+'（'+WD[wd(M.ym,d)]+'）',''])],['#ffffff',...W.flatMap(d=>{const c=hol(M.ym,d)||closed(M,d)?'#f6b4c0':'#f4dedf';return[c,c]})]);W.forEach((_,i)=>{S.mg.push([3,2+2*i,1,2]);S.bx.push([3,2+2*i,1,2])});
+    for(const[lab,f,c]of[...SH.map((s,i)=>[s,d=>blk(d,s),['#fde9a8','#fbd3c2','#d6dafb'][i]]),['異動人員',chg,'#c9d8ee']]){const L=W.map(f),n=Math.max(0,...L.map(x=>x.length));if(!n)continue;const r0=S.rows.length+1;
+      for(let j=0;j<n;j++)add(S,[j?'':lab,...L.flatMap(x=>x[j]||['',''])],[c,...W.flatMap(()=>['#ffffff','#ffffff'])]);if(n>1)S.mg.push([r0,1,n,1]);S.bx.push([r0,1,n,1]);W.forEach((_,i)=>S.bx.push([r0,2+2*i,n,2]))}
+    return S});
   const ty=LV.filter(t=>t!=='請假'),S=sheet('統計','統計',['助理','應上診','其中上月欠診','已排診','還差診','帶到下月','已休天','應休天','早班','午班','晚班','全天班','颱風假診',...ty.map(t=>t+'（天）')],[80,...Array(12).fill(70),...ty.map(()=>76)]);
   st.forEach((s,i)=>{const x=X[i].x;add(S,[s.name,X[i].due,x.car,x.t,Math.max(0,x.owe),next(M,s.id),x.off,x.offT,...x.n,x.full,x.ty,...ty.map(t=>ds.reduce((a,d)=>{const l=M.sl?.[d]?.[s.id];return a+(!closed(M,d)&&cellOf(M,s.id,d)===t?1:l&&!l.full&&l.t===t?l.s.length/2:0)},0))])});
-  return[A,B,S]}
+  return[A,...WS,S]}
 
 async function start(){db={doc:p=>({set:v=>queue(p,cp(v)),delete:()=>queue(p,null)})};
   if(R.tok){try{const c=JSON.parse(store.get('sm_data')||'null');if(c?.me){R.me=c.me;U.who=c.me.mgr?'mgr':c.me.id;R.docs=c.docs;stat2('更新中…');spread()}}catch{}}render();if(!R.tok&&API)fetch(API,{mode:'no-cors'}).catch(()=>{});
