@@ -337,33 +337,34 @@ function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- 手機通知（Web Push，不帶內容，App 收到後再來問有幾筆） ---------- */
-const EC_P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
-const EC_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
-const EC_G = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n, 1n];
-function md_(a, m) { const r = a % m; return r < 0n ? r + m : r; }
-function pw_(b, e, m) { let r = 1n; b = md_(b, m); while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; }
-function inv_(a, m) { return pw_(a, m - 2n, m); }
+const N0_ = BigInt(0), N1_ = BigInt(1), N2_ = BigInt(2), N3_ = BigInt(3), N4_ = BigInt(4), N8_ = BigInt(8), N255_ = BigInt(255);
+const EC_P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+const EC_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+const EC_G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'), N1_];
+function md_(a, m) { const r = a % m; return r < N0_ ? r + m : r; }
+function pw_(b, e, m) { let r = N1_; b = md_(b, m); while (e > N0_) { if (e & N1_) r = r * b % m; b = b * b % m; e >>= N1_; } return r; }
+function inv_(a, m) { return pw_(a, m - N2_, m); }
 function dbl_(A) {
-  if (!A || A[1] === 0n) return null;
+  if (!A || A[1] === N0_) return null;
   const P = EC_P, X = A[0], Y = A[1], Z = A[2], dl = Z * Z % P, gm = Y * Y % P, bt = X * gm % P;
-  const al = 3n * md_(X - dl, P) % P * ((X + dl) % P) % P, X3 = md_(al * al - 8n * bt, P);
-  const Z3 = md_((Y + Z) * (Y + Z) - gm - dl, P), Y3 = md_(al * md_(4n * bt - X3, P) - 8n * gm % P * gm, P);
+  const al = N3_ * md_(X - dl, P) % P * ((X + dl) % P) % P, X3 = md_(al * al - N8_ * bt, P);
+  const Z3 = md_((Y + Z) * (Y + Z) - gm - dl, P), Y3 = md_(al * md_(N4_ * bt - X3, P) - N8_ * gm % P * gm, P);
   return [X3, Y3, Z3];
 }
 function add_(A, B) {
   if (!A) return B; if (!B) return A;
   const P = EC_P, z1 = A[2] * A[2] % P, z2 = B[2] * B[2] % P, u1 = A[0] * z2 % P, u2 = B[0] * z1 % P;
   const s1 = A[1] * B[2] % P * z2 % P, s2 = B[1] * A[2] % P * z1 % P, h = md_(u2 - u1, P), r = md_(s2 - s1, P);
-  if (h === 0n) return r === 0n ? dbl_(A) : null;
-  const h2 = h * h % P, h3 = h * h2 % P, v = u1 * h2 % P, X3 = md_(r * r - h3 - 2n * v, P);
+  if (h === N0_) return r === N0_ ? dbl_(A) : null;
+  const h2 = h * h % P, h3 = h * h2 % P, v = u1 * h2 % P, X3 = md_(r * r - h3 - N2_ * v, P);
   return [X3, md_(r * md_(v - X3, P) - s1 * h3, P), h * A[2] % P * B[2] % P];
 }
-function mul_(k, A) { let R = null, Q = A; while (k > 0n) { if (k & 1n) R = add_(R, Q); Q = dbl_(Q); k >>= 1n; } return R; }
+function mul_(k, A) { let R = null, Q = A; while (k > N0_) { if (k & N1_) R = add_(R, Q); Q = dbl_(Q); k >>= N1_; } return R; }
 function aff_(A) { const zi = inv_(A[2], EC_P), z2 = zi * zi % EC_P; return [A[0] * z2 % EC_P, A[1] * z2 % EC_P * zi % EC_P]; }
-function big_(b) { let x = 0n; b.forEach(v => { x = (x << 8n) | BigInt(v & 255); }); return x; }
-function bytes_(x, n) { const o = []; for (let i = 0; i < n; i++) { o.unshift(Number(x & 255n)); x >>= 8n; } return o.map(v => v > 127 ? v - 256 : v); }
+function big_(b) { let x = N0_; b.forEach(v => { x = (x << N8_) | BigInt(v & 255); }); return x; }
+function bytes_(x, n) { const o = []; for (let i = 0; i < n; i++) { o.unshift(Number(x & N255_)); x >>= N8_; } return o.map(v => v > 127 ? v - 256 : v); }
 function b64u_(b) { return Utilities.base64EncodeWebSafe(b).replace(/=+$/, ''); }
-function rnd_() { let k = 0n; while (k === 0n) k = md_(big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Date.now()].join('|'), Utilities.Charset.UTF_8)), EC_N); return k; }
+function rnd_() { let k = N0_; while (k === N0_) k = md_(big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Date.now()].join('|'), Utilities.Charset.UTF_8)), EC_N); return k; }
 function vapid_() {
   const p = PropertiesService.getScriptProperties();
   let d = p.getProperty('VAPID_D'), pub = p.getProperty('VAPID_PUB');
@@ -377,8 +378,8 @@ function vapid_() {
 function es256_(input, d) {
   const z = big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input, Utilities.Charset.UTF_8));
   for (;;) {
-    const k = rnd_(), r = md_(aff_(mul_(k, EC_G))[0], EC_N); if (r === 0n) continue;
-    const s = md_(inv_(k, EC_N) * (z + r * d), EC_N); if (s === 0n) continue;
+    const k = rnd_(), r = md_(aff_(mul_(k, EC_G))[0], EC_N); if (r === N0_) continue;
+    const s = md_(inv_(k, EC_N) * (z + r * d), EC_N); if (s === N0_) continue;
     return b64u_(bytes_(r, 32).concat(bytes_(s, 32)));
   }
 }
