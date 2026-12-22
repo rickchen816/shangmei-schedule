@@ -29,14 +29,21 @@ function doPost(e) {
     if (q.action === 'sync') return out_(sync_(me, Number(d.since)));
     if (q.action === 'export') { boss_(me); return out_(export_(d)); }
     if (q.action === 'accounts') { boss_(me); return out_({ ok: true, list: accounts_() }); }
+    if (q.action === 'badge') return out_(badge_(me));
+    if (q.action === 'vapid') return out_({ ok: true, key: vapid_().pub });
+    if (q.action === 'pushtest') { if (!me.mgr) throw new Error('沒有權限'); return out_({ ok: true, sent: notify_(null, me.name) }); }
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
+    let res = null;
     try {
-      if (q.action === 'write') return out_(write_(me, d));
-      if (q.action === 'passwd') return out_(passwd_(me, d));
-      if (q.action === 'account') { boss_(me); return out_(account_(me, d)); }
+      if (q.action === 'write') res = write_(me, d);
+      else if (q.action === 'push') res = pushSet_(me, d);
+      else if (q.action === 'passwd') res = passwd_(me, d);
+      else if (q.action === 'account') { boss_(me); res = account_(me, d); }
     } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
-    return out_({ ok: false, error: '未知的動作' });
+    if (!res) return out_({ ok: false, error: '未知的動作' });
+    if (PUSH_) { try { notify_(PUSH_.skip); } catch (err) { console.warn('通知沒送出', err); } }
+    return out_(res);
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   }
@@ -206,7 +213,9 @@ function viewLog_(me, l) {
 }
 
 /* ---------- 寫入 ---------- */
+let PUSH_ = null;
 function write_(me, d) {
+  let ev = 0;
   const ops = d.ops || [], db = load_(), start = rev_(), rev = start + 1, vers = {};
   if (!ops.length || ops.length > 40) throw new Error('沒有要儲存的內容');
   ops.forEach(o => {
@@ -221,14 +230,18 @@ function write_(me, d) {
         const r = o.v; if (!/^\d{4}-\d{2}$/.test(r.ym || '') || !(r.d >= 1 && r.d <= 31)) throw new Error('請確認日期');
         o.v = { ym: r.ym, type: clean_(r.type), d: Number(r.d), d2: Number(r.d2) || Number(r.d), to: clean_(r.to), note: clean_(r.note), s: me.id, st: 'wait', t: Date.now() };
         if (me.role === '醫師') o.v.doc = 1;
+        ev = 2;
         return;
       }
       throw new Error('沒有權限');
     }
     if ((cur ? cur.ver : 0) !== Number(o.base || 0)) throw new Error('conflict');
+    if (t[0] === 'reqs' && cur && cur.v.st === 'wait' && (!o.v || o.v.st !== 'wait') && !ev) ev = 1;
+    if (t[0] === 'reqs' && !cur && o.v && o.v.st === 'wait') ev = 2;
   });
   ops.forEach(o => { if (o.path.indexOf('logs/') === 0) putLog_(me, o.path.slice(5), o.v); else { put_(db, o.path, o.v, rev, me.name); if (o.v) vers[o.path] = rev; } });
   rev_(rev);
+  if (ev) PUSH_ = { skip: ev === 1 ? me.name : null };
   const out = { ok: true, rev: rev, vers: vers };
   if (Number(d.since) !== start) { DB_ = null; SpreadsheetApp.flush(); Object.assign(out, sync_(me, -1)); }
   return out;
@@ -322,3 +335,88 @@ function safe_(s) { s = String(s == null ? '' : s); return /^[=+\-@']/.test(s) ?
 function clean_(s) { return safe_(String(s == null ? '' : s).trim().slice(0, 120)); }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/* ---------- 手機通知（Web Push，不帶內容，App 收到後再來問有幾筆） ---------- */
+const EC_P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+const EC_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const EC_G = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n, 1n];
+function md_(a, m) { const r = a % m; return r < 0n ? r + m : r; }
+function pw_(b, e, m) { let r = 1n; b = md_(b, m); while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; }
+function inv_(a, m) { return pw_(a, m - 2n, m); }
+function dbl_(A) {
+  if (!A || A[1] === 0n) return null;
+  const P = EC_P, X = A[0], Y = A[1], Z = A[2], dl = Z * Z % P, gm = Y * Y % P, bt = X * gm % P;
+  const al = 3n * md_(X - dl, P) % P * ((X + dl) % P) % P, X3 = md_(al * al - 8n * bt, P);
+  const Z3 = md_((Y + Z) * (Y + Z) - gm - dl, P), Y3 = md_(al * md_(4n * bt - X3, P) - 8n * gm % P * gm, P);
+  return [X3, Y3, Z3];
+}
+function add_(A, B) {
+  if (!A) return B; if (!B) return A;
+  const P = EC_P, z1 = A[2] * A[2] % P, z2 = B[2] * B[2] % P, u1 = A[0] * z2 % P, u2 = B[0] * z1 % P;
+  const s1 = A[1] * B[2] % P * z2 % P, s2 = B[1] * A[2] % P * z1 % P, h = md_(u2 - u1, P), r = md_(s2 - s1, P);
+  if (h === 0n) return r === 0n ? dbl_(A) : null;
+  const h2 = h * h % P, h3 = h * h2 % P, v = u1 * h2 % P, X3 = md_(r * r - h3 - 2n * v, P);
+  return [X3, md_(r * md_(v - X3, P) - s1 * h3, P), h * A[2] % P * B[2] % P];
+}
+function mul_(k, A) { let R = null, Q = A; while (k > 0n) { if (k & 1n) R = add_(R, Q); Q = dbl_(Q); k >>= 1n; } return R; }
+function aff_(A) { const zi = inv_(A[2], EC_P), z2 = zi * zi % EC_P; return [A[0] * z2 % EC_P, A[1] * z2 % EC_P * zi % EC_P]; }
+function big_(b) { let x = 0n; b.forEach(v => { x = (x << 8n) | BigInt(v & 255); }); return x; }
+function bytes_(x, n) { const o = []; for (let i = 0; i < n; i++) { o.unshift(Number(x & 255n)); x >>= 8n; } return o.map(v => v > 127 ? v - 256 : v); }
+function b64u_(b) { return Utilities.base64EncodeWebSafe(b).replace(/=+$/, ''); }
+function rnd_() { let k = 0n; while (k === 0n) k = md_(big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Date.now()].join('|'), Utilities.Charset.UTF_8)), EC_N); return k; }
+function vapid_() {
+  const p = PropertiesService.getScriptProperties();
+  let d = p.getProperty('VAPID_D'), pub = p.getProperty('VAPID_PUB');
+  if (!d || !pub) {
+    const k = rnd_(), Q = aff_(mul_(k, EC_G));
+    d = k.toString(16); pub = b64u_([4].concat(bytes_(Q[0], 32), bytes_(Q[1], 32)));
+    p.setProperty('VAPID_D', d); p.setProperty('VAPID_PUB', pub);
+  }
+  return { d: BigInt('0x' + d), pub: pub };
+}
+function es256_(input, d) {
+  const z = big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input, Utilities.Charset.UTF_8));
+  for (;;) {
+    const k = rnd_(), r = md_(aff_(mul_(k, EC_G))[0], EC_N); if (r === 0n) continue;
+    const s = md_(inv_(k, EC_N) * (z + r * d), EC_N); if (s === 0n) continue;
+    return b64u_(bytes_(r, 32).concat(bytes_(s, 32)));
+  }
+}
+function jwt_(aud) {
+  const c = CacheService.getScriptCache(), key = 'jwt_' + aud.replace(/\W/g, '').slice(-200), hit = c.get(key);
+  if (hit) return hit;
+  const v = vapid_(), enc = o => b64u_(Utilities.newBlob(JSON.stringify(o)).getBytes());
+  const head = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://shangmei-schedule.web.app' });
+  const t = head + '.' + es256_(head, v.d);
+  c.put(key, t, 6 * 3600);
+  return t;
+}
+function subs_(v) { const p = PropertiesService.getScriptProperties(); if (v) { p.setProperty('SUBS', JSON.stringify(v)); return v; } try { return JSON.parse(p.getProperty('SUBS') || '{}'); } catch (e) { return {}; } }
+function pushSet_(me, d) {
+  if (!me.mgr) throw new Error('只有主管可以開啟申請通知');
+  const S = subs_(), e = String(d.sub && d.sub.endpoint || '');
+  if (d.on) {
+    if (!/^https:\/\/[\w.-]+\//.test(e) || e.length > 1000) throw new Error('通知設定不正確，請再試一次');
+    S[e] = { u: me.name, t: Date.now() };
+  } else Object.keys(S).forEach(k => { if (k === e || (!e && S[k].u === me.name)) delete S[k]; });
+  subs_(Object.keys(S).length ? S : { _: 0 });
+  return { ok: true, n: Object.keys(S).filter(k => S[k] && S[k].u === me.name).length };
+}
+/** 送通知給開了通知的主管；skip＝不用通知的人（自己處理的） */
+function notify_(skip, only) {
+  const S = subs_(), L = Object.keys(S).filter(e => S[e] && S[e].u && S[e].u !== skip && (!only || S[e].u === only));
+  if (!L.length) return 0;
+  const pub = vapid_().pub;
+  const reqs = L.map(e => ({ url: e, method: 'post', payload: '', muteHttpExceptions: true, headers: { Authorization: 'vapid t=' + jwt_(e.match(/^https:\/\/[^/]+/)[0]) + ', k=' + pub, TTL: '86400', Urgency: 'high' } }));
+  const res = UrlFetchApp.fetchAll(reqs);
+  let gone = 0, ok = 0;
+  res.forEach((r, i) => { const c = r.getResponseCode(); if (c === 404 || c === 410) { delete S[L[i]]; gone++; } else if (c < 300) ok++; });
+  if (gone) subs_(Object.keys(S).length ? S : { _: 0 });
+  return ok;
+}
+function badge_(me) {
+  if (!me.mgr) return { ok: true, n: 0 };
+  const docs = load_().docs, W = Object.keys(docs).filter(p => p.indexOf('reqs/') === 0 && docs[p].v.st === 'wait').map(p => docs[p].v).sort((a, b) => b.t - a.t);
+  const r = W[0], who = r && ((docs[(r.doc ? 'doctors/' : 'staff/') + r.s] || {}).v || {}).name;
+  return { ok: true, n: W.length, last: r ? (who || '有人') + (r.doc ? '醫師' : '') + ' 申請 ' + Number(r.ym.slice(5)) + '/' + r.d + (r.d2 > r.d ? '～' + r.d2 : '') + ' ' + r.type : '' };
+}

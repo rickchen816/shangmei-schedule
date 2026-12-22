@@ -297,7 +297,7 @@ function gsum(M,st){const N=st.map(s=>nums(M,s)),row=(t,f)=>`<tr><th>${t}${N.map
 function sumT(M){const ft=fullT(staffOf(M).map(s=>nums(M,s)));return`<details class="note" id="sum" ${U.sum===0?'':'open'}><summary style="min-height:30px"><b>每人診次與休假</b></summary><table class="pt"><thead><tr><th>助理<th>已休天<th>應上診<th>已排診<th>全天班</thead><tbody>${staffOf(M).map(s=>{const q=nums(M,s);return`<tr ${s.id===U.who?'class="me"':''}><td>${esc(s.name)}<td>${q.set?`<b>${q.x.off}</b>`:'－'}${sub(q.rest)}<td>${dueB(M,q,s.id)}<td>${q.set?`<b>${q.x.t}</b>${sub(gap(q.x)+xtra(q.x))}`:'未排'}<td>${ft(q)}`}).join('')}</tbody></table></details>`}
 function grid(M){const st=staffOf(M);return`<div class="scroll big" id="gr"><table class="mt"><thead><tr><th>日期${st.map(s=>`<th>${esc(s.name)}`).join('')}</thead><tbody>${days(M.ym).map(d=>{const c=closed(M,d);const sp=spT(M,d);return`<tr><th class="${sp?sp[0]:dcl(M.ym,d)}" ${sp?`title="${esc(sp[1])}"`:''}><button data-a="day" data-v="${d}" style="border:0;background:none;padding:0;min-height:36px">${md(M.ym,d)} ${WD[wd(M.ym,d)]}</button>${c?`<td class="${hol(M.ym,d)?'ho':'L'}" colspan="${st.length}">${esc(ctx(M,d))}`:st.map(s=>{const x=cellOf(M,s.id,d);return`<td class="${kind(x)} ${M.lock[s.id+'_'+d]?'lk':''}"><button ${mgr()?'':'tabindex="-1"'} data-a="cell" data-v="${esc(s.id)}" data-d="${d}">${esc(show(vis(x,s.id)))}</button>`}).join('')}`}).join('')}</tbody><tbody class="sm">${gsum(M,st)}</tbody></table></div>`}
 let stale=false;
-function render(){cc.clear();const a=document.activeElement;if($('main').contains(a)&&/INPUT|SELECT/.test(a.tagName)){stale=true;return}stale=false;
+function render(){cc.clear();try{badge()}catch{}const a=document.activeElement;if($('main').contains(a)&&/INPUT|SELECT/.test(a.tagName)){stale=true;return}stale=false;
   if(!R.tok)return loginV();const w=$('who');w.hidden=false;w.textContent=R.me?.name||'帳號';
   const T=tabs();if(!T.some(t=>t[0]===U.tab))U.tab='cal';const n=mgr()?Object.values(D.reqs).filter(r=>r.st==='wait').length:0;
   $('nav').innerHTML=T.map(([k,t])=>`<button data-a="tab" data-v="${k}" class="${U.tab===k?'on':''}" ${U.tab===k?'aria-current="page"':''}>${t}${k==='req'&&n?`<b>${n}</b>`:''}${k==='me'&&isS()&&needAck(M0(),U.who)?'<b>新</b>':''}</button>`).join('');
@@ -309,7 +309,7 @@ const foot=(t,a,no)=>`<div class="foot"><button data-a="close">${no||'取消'}</
 const ltp=(a,cur,n=()=>0,list=LC)=>`<div class="tg">${list.map(t=>`<button data-a="${a}" data-v="${t}" class="${cur===t?'on':''}" aria-pressed="${cur===t}">${t||'休'}${n(t)?' '+n(t):''}</button>`).join('')}</div><label style="margin-top:8px">其他假別<select data-lt="${a}"><option value="">不是這些</option>${LO.map(t=>`<option ${cur===t?'selected':''}>${t}</option>`).join('')}</select></label>`;
 const ltn=(t,id,ym)=>{const x=LT[t];if(!x)return'';const u=id&&XL(t)?used(ym,id,t):0;return`<p class="s"><b>${t}</b>：${x.d}。${XL(t)?`少上的診次${owes(t)?'算欠診，會加到下個月':'不算欠診'}。`:''}${u?`今年已登記 ${u} 天${x.y?`（上限 ${x.y} 天）`:''}。`:''}${t==='生理假'&&id&&lostList(D.months[ym]||{ym,cells:{}},id).some(q=>q.t===t)?'<b style="color:var(--bad)">這個月已經請過 1 天，第 2 天起請改用病假。</b>':''}</p>`};
 const SHT={
-me(){return`<h2>${esc(R.me?.name)}</h2><p class="s">身分：${esc(R.me?.role)}</p><button style="width:100%;margin-top:10px" data-a="pwo">修改密碼</button><button class="x" style="width:100%;margin-top:10px" data-a="out">登出</button><div class="foot"><button data-a="close">關閉</button></div>`},
+me(){return`<h2>${esc(R.me?.name)}</h2><p class="s">身分：${esc(R.me?.role)}</p><button style="width:100%;margin-top:10px" data-a="pwo">修改密碼</button>${pushV()}<button class="x" style="width:100%;margin-top:10px" data-a="out">登出</button><div class="foot"><button data-a="close">關閉</button></div>`},
 pw(){return`<h2>${sh.must?'請先改成自己的密碼':'修改密碼'}</h2><form id="pf"><label style="margin-top:12px">目前的密碼<input type="password" id="p0" autocomplete="current-password"></label><label style="margin-top:12px">新密碼（至少 6 個字）<input type="password" id="p1" autocomplete="new-password"></label><label style="margin-top:12px">再輸入一次新密碼<input type="password" id="p2" autocomplete="new-password"></label></form><p class="s" id="pe" role="alert" style="color:var(--bad)"></p>`+foot('儲存','pws',sh.must?'稍後再改':'')},
 acn(){return`<h2>${sh.L.length>1?`已產生 ${sh.L.length} 組密碼`:'已設定新密碼'}</h2><p class="s">關掉這個畫面後就看不到密碼了，請先複製傳給本人。第一次登入會請他改成自己的密碼。</p><div class="note" id="pwtx">${esc(sh.text)}</div>`+foot('複製','acp','關閉')},
 exp(){const x=sh.x;return`<h2>匯出 ${esc(sh.ym)} 班表</h2>`+(sh.er?`<div class="note b">${esc(sh.er)}</div>`+foot('再試一次','exp','關閉'):!x?'<div class="note">正在製作試算表，大約 10 到 20 秒…</div><progress></progress>':`<p>已存到雲端硬碟的「線上排班」資料匣裡的「尚美排班表」，檔名「${esc(x.name)}」。再次匯出會更新同一份檔案。</p>${canSh()?`<button class="p" style="width:100%;min-height:48px;margin-top:8px" data-a="shr" ${x.xlsx?'':'disabled'}>分享 Excel 檔（LINE 等）</button>`:''}<button class="${canSh()?'':'p'}" style="width:100%;min-height:48px;margin-top:10px" data-a="dl" ${x.xlsx?'':'disabled'}>下載 Excel 檔</button><a class="btn" href="${esc(lineU(x))}" target="_blank" rel="noopener">用 LINE 傳試算表連結</a><a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">用 Google 試算表開啟</a><a class="btn" href="${esc(x.folder)}" target="_blank" rel="noopener">打開「尚美排班表」資料匣</a><p class="s">連結和資料匣只有您分享過的 Google 帳號打得開；Excel 檔給誰都能開。</p><div class="foot"><button data-a="close">關閉</button></div>`)},
@@ -449,7 +449,10 @@ const act={
   aok(){const M=cp(M0()),n=(Math.max(0,parseInt(sh.n)||0))*sh.sg;M.adj??={};if(n)M.adj[sh.id]={n,why:sh.why.trim()};else delete M.adj[sh.id];propose(M,`調整 ${nm(sh.id)} 的應上診次${sh.why.trim()?'：'+sh.why.trim():''}`)},
   async saveweek(){const w={};for(let i=1;i<7;i++)w[i]=[0,1,2].map(j=>Math.max(0,parseInt($('w'+i+j).value)||0));try{await Promise.all([put('conf/main',{...(D.conf.main||{}),week:w}),log('修改每週固定人數')]);toast('已儲存')}catch{}}
 };
-Object.assign(act,{me(){sh={k:'me'};openSheet()},out(){signOut()},pwo(){sh={k:'pw'};openSheet()},
+Object.assign(act,{me(){sh={k:'me'};openSheet()},out(){(PS.on()?pushOff().catch(()=>{}):Promise.resolve()).then(()=>signOut())},
+  async pon(v,b){b.disabled=true;b.textContent='設定中…';try{await pushOn();toast('通知已開啟')}catch(e){toast(e.message)}if(sh?.k==='me')openSheet()},
+  async poff(v,b){b.disabled=true;try{await pushOff();toast('已關閉通知')}catch(e){toast(e.message)}if(sh?.k==='me')openSheet()},
+  async ptest(v,b){b.disabled=true;try{const x=await call('pushtest');toast(x.sent?'已送出，幾秒內會收到':'沒有送出，請先關閉再重新開啟通知')}catch(e){toast(e.message)}b.disabled=false},pwo(){sh={k:'pw'};openSheet()},
   async pws(v,b){const a=$('p0').value,n=$('p1').value,e=$('pe');if(n.length<6)return e.textContent='新密碼至少 6 個字';if(n!==$('p2').value)return e.textContent='兩次輸入的新密碼不一樣';if(n===a)return e.textContent='新密碼不能和目前的一樣';b.disabled=true;e.textContent='儲存中…';
     try{const x=await call('passwd',{old:a,pass:n});R.tok=x.token;R.me.must=false;store.set('sm_tok',x.token);$('dlg').close();toast('密碼已更新')}catch(q){e.textContent=q.message;b.disabled=false}},
   async acpw(v,b){const a=R.ac.find(x=>x.user===v),p=newPw();b.disabled=true;b.textContent='設定中…';try{R.ac=(await call('account',{user:v,id:a.id,role:a.role,pass:p})).list;render();acShow([[v,p]])}catch(e){toast(e.message);render()}},
@@ -504,7 +507,7 @@ async function call(action,data={}){if(!API)throw new Error('系統還沒設定�
 function take(x){if(x.me){R.me=x.me;U.who=x.me.mgr?'mgr':x.me.id}R.rev=x.rev;if(!x.docs)return;
   R.docs={};R.ver={};for(const[p,[v,d]]of Object.entries(x.docs)){R.docs[p]=d;R.ver[p]=v}for(const[p,d]of Object.entries(x.logs||{}))R.docs[p]=d;spread();
   store.set('sm_data',JSON.stringify({me:R.me,docs:R.docs}))}
-function spread(){for(const c of Object.keys(D)){D[c]={};got[c]=1}for(const[p,d]of Object.entries(R.docs)){const[c,id]=p.split('/');if(D[c])D[c][id]=cp(d)}render()}
+function spread(){for(const c of Object.keys(D)){D[c]={};got[c]=1}for(const[p,d]of Object.entries(R.docs)){const[c,id]=p.split('/');if(D[c])D[c][id]=cp(d)}render();keepTok()}
 async function sync(full){if(!R.tok||R.busy||R.q.length||R.syncing)return;R.syncing=1;const tok=R.tok;
   try{const x=await call('sync',{since:full||R.need?-1:R.rev});if(tok!==R.tok||R.busy||R.q.length)return;take(x);R.need=0;stat2()}
   catch(e){if(R.tok)stat2(e.net?'離線中，顯示上次的班表':e.message,1);if(!got.months){fail=esc(e.message);render()}}finally{R.syncing=0}}
@@ -553,6 +556,8 @@ function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋�
   return[A,...WS,S]}
 
 async function start(){db={doc:p=>({set:v=>queue(p,cp(v)),delete:()=>queue(p,null)})};
+  if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.tab&&R.tok){U.tab=e.data.tab;render();sync()}})}
+  if(/[?&]tab=req/.test(location.search)){U.tab='req';history.replaceState(null,'',location.pathname)}
   if(R.tok){try{const c=JSON.parse(store.get('sm_data')||'null');if(c?.me){R.me=c.me;U.who=c.me.mgr?'mgr':c.me.id;R.docs=c.docs;stat2('更新中…');spread()}}catch{}}render();if(!R.tok&&API)fetch(API,{mode:'no-cors'}).catch(()=>{});
   await sync(1);if(R.me?.must&&!$('dlg').open){sh={k:'pw',must:1};openSheet()}
   setInterval(()=>document.visibilityState==='visible'&&sync(),60000);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&sync());addEventListener('online',()=>sync());
@@ -561,6 +566,23 @@ function acShow(L){sh={k:'acn',L,text:L.map(([u,p])=>`帳號：${u}　密碼：$
 const XT='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',mob=/iPhone|iPad|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1,xFile=x=>new File([Uint8Array.from(atob(x.xlsx),c=>c.charCodeAt(0))],x.name+'.xlsx',{type:XT});
 const canSh=()=>{try{return mob&&!!navigator.canShare?.({files:[new File(['x'],'a.xlsx',{type:XT})]})}catch{return false}};
 const lineU=x=>mob?'https://line.me/R/share?text='+encodeURIComponent(x.name+'\n'+x.url):'https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(x.url);
+
+/* ---------- 手機通知與圖示數字（只有開了通知的主管手機才有） ---------- */
+const PS={on:()=>!!store.get('sm_push'),ok:()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,ios:/iPhone|iPad/i.test(navigator.userAgent),home:()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true};
+async function keepTok(){try{const c=await caches.open('sm');R.tok&&PS.on()?await c.put('tok',new Response(R.tok)):await c.delete('tok')}catch{}}
+let lastB=-1;function badge(){if(!navigator.setAppBadge)return;const n=PS.on()&&R.me?.mgr?Object.values(D.reqs||{}).filter(r=>r.st==='wait').length:0;if(n===lastB)return;lastB=n;(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}
+const b64b=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function pushOn(){if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw new Error(PS.ios?'沒有允許通知。請到 iPhone「設定 → 通知 → 線上排班」打開「允許通知」':'沒有允許通知，請到瀏覽器設定裡允許');
+  const reg=await navigator.serviceWorker.ready,{key}=await call('vapid'),k=b64b(key);let s=await reg.pushManager.getSubscription();
+  if(s&&String(new Uint8Array(s.options?.applicationServerKey||[]))!==String(k)){await s.unsubscribe().catch(()=>{});s=null}
+  s=s||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});await call('push',{on:1,sub:{endpoint:s.endpoint}});store.set('sm_push','1');await keepTok();lastB=-1;badge()}
+async function pushOff(){try{const reg=await navigator.serviceWorker.ready,s=await reg.pushManager.getSubscription();await call('push',{on:0,sub:{endpoint:s?.endpoint||''}});await s?.unsubscribe()}finally{store.set('sm_push','');await keepTok();lastB=-1;navigator.clearAppBadge?.().catch(()=>{})}}
+const pushV=()=>{if(!R.me?.mgr)return'';let b;
+  if(PS.ios&&!PS.home())b=`<p class="s">iPhone 要先把這個網站加到主畫面：用 Safari 開啟，按下方「分享」→「加入主畫面」，再從主畫面的「線上排班」圖示打開，回到這裡開啟通知。</p>`;
+  else if(!PS.ok())b=`<p class="s">這個瀏覽器不支援通知。iPhone 需要 iOS 16.4 以上，並從主畫面圖示打開。</p>`;
+  else b=PS.on()?`<p class="s">已開啟。有人送出請假或換班申請時，這支手機會跳通知，圖示上會顯示還沒處理的件數；核准或退回後數字就會減少。</p><div class="r"><button class="g" data-a="ptest">傳一則測試通知</button><button class="g x" data-a="poff">關閉通知</button></div>`
+    :`<p class="s">開啟後，有人送出請假或換班申請時，這支手機會跳通知，App 圖示上也會顯示還沒處理的件數。</p><button class="p" style="width:100%" data-a="pon">開啟這支手機的通知</button>`;
+  return`<h3 style="margin-top:18px">申請通知</h3>`+b};
 
 self.__t={lostList,used,setTrip,setTy,unTrip,skip:()=>put('months/'+U.ym,{...M0(),step:4}),base,need,carry,next,solve,teamOf,team,solverInput,applySol,issues,stat,diff,get D(){return D},staffOf,blank,roles};
 start();
