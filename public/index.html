@@ -155,7 +155,7 @@ function solve(I,post){
   // 每週診次平均：依每週開診天數分配，預排的假也算在那一週裡，系統排的休就會往別週放
   const NW=Math.max(0,...week)+1,OW=new Float64Array(NW),WT=new Float64Array(NW);for(let d=0;d<D;d++)if(mask[d])OW[week[d]]++;const OT=OW.reduce((a,b)=>a+b,0)||1;
   const pc=i=>{WT.fill(0);let or=0,os=0,pf=pfull[i],run=tail[i],w=0,t=0,c=0,fu=0,a=0,e=0,cw=-1,last=0;const end=()=>{if(a&&e)c+=14+6*Math.min(a,e);const k=a>e?1:e>a?2:0;if(k&&!late[i]){if(k===last)c+=7;last=k}a=e=0};
-    for(let d=0;d<D;d++){if(week[d]!==cw){end();cw=week[d]}const x=G[i*D+d];if(x){run++;w++;t+=cost[x];WT[week[d]]+=cost[x];if(run>6)c+=400;if(x===7){fu++;if(pf)c+=45}if(x===5)c+=5;if(mask[d]&4){if(x===1||x===3){a++;if(late[i])c+=10}else if(x>=4&&x!==7)e++}}else run=0;pf=x===7;if(x)or=os=0;else{const k=i*D+d,f=isF[k],op=mask[d]>0;or++;if(or>1&&(f||os))c+=op&&mask[d-1]>0?45:7;if(or>2&&(f||os))c+=30;if(f)os=1}}end();
+    for(let d=0;d<D;d++){if(week[d]!==cw){end();cw=week[d]}const x=G[i*D+d];if(x){run++;w++;t+=cost[x];WT[week[d]]+=cost[x];if(run>6)c+=400;if(x===7){fu++;c+=20;if(pf)c+=45}if(x===5)c+=5;if(mask[d]&4){if(x===1||x===3){a++;if(late[i])c+=10}else if(x>=4&&x!==7)e++}}else run=0;pf=x===7;if(x)or=os=0;else{const k=i*D+d,f=isF[k],op=mask[d]>0;or++;if(or>1&&(f||os))c+=op&&mask[d-1]>0?45:7;if(or>2&&(f||os))c+=30;if(f)os=1}}end();
     FU[i]=fu;for(let k=0;k<NW;k++){if(!OW[k])continue;const dv=WT[k]-t*OW[k]/OT;c+=1.5*dv*dv}const o=sM[i]-t,u=t-sT[i];return c+70*Math.abs(w-work[i])+(o>0?100*o+.9*o*o:0)+(u>0?.9*u*u:0)+3*fu*fu};
   const TC=need.map(()=>new Map()),tm=new Int32Array(n),dkl=desk.map((x,i)=>dk2[i]?2:x?1:0),TS=need.map((q,d)=>[0,1,2].map(s=>({on:q[s]>0,desk:deskN,sen,ch:hasC?ndoc[d][s]:0,fl:hasF?flo:0,cw:s&&hasK?cw:0,c:s&&hasC?cc[d][s-1]:0}))),tcost=d=>{let k=n>17?'':0;for(let i=0;i<n;i++){const g=G[i*D+d];tm[i]=g;k=n>17?k+g:k*8+g}const c0=TC[d].get(k);if(c0!=null)return c0;if(TC[d].size>60000)TC[d].clear();const c=teamOf(n,tm,dkl,ab,con,TS[d])[0];TC[d].set(k,c);return c};
   const dc=d=>{if(!mask[d])return 0;let c=hasD?tcost(d):0;for(let s=0;s<3;s++){let q=need[d][s];if(!q)continue;let h=0,k2=0,r2=0,k3=0,k5=0,q0=q;hist.fill(0);for(let i=0;i<n;i++)if(G[i*D+d]>>s&1){h++;if(nw[i])q++;if(dk2[i])k2++;if(ch2[i])r2++;if(con[i])k3++;if(k2s[i])k5++;hist[ab[i]]++}
@@ -166,11 +166,26 @@ function solve(I,post){
   const P=Array.from({length:n},(_,i)=>pc(i)),Q=need.map((_,d)=>dc(d)),sum=()=>P.reduce((a,b)=>a+b,0)+Q.reduce((a,b)=>a+b,0);let gc=gap(),cur=sum()+gc,best=cur,B=G.slice(),t0=Date.now(),T=60,it=0;
   while(true){if((it++&2047)===0){const f=(Date.now()-t0)/ms;if(f>=1)break;T=60*Math.pow(.01,f);if((it&65535)===1&&post)post(f)}
     const k=free[rnd(free.length)],i=k/D|0,d=k%D,r=Math.random();let k2=-1,v=G[k],v2;
-    if(r<.45){G[k]=ops[d][rnd(ops[d].length)];if(G[k]===v)continue}else if(r<.75){k2=rnd(n)*D+d}else{k2=i*D+rnd(D)}
+    if(r>=.8){// 同一天把一個班轉給別人，另一天再換回一個班：兩人總診次不變，人手也不變，用來減少全天班和單診
+      const j=rnd(n),kj=j*D+d;if(j===i||!isF[kj])continue;const vi=G[k],vj=G[kj],bs=[1,2,4].filter(b=>(vi&b)&&!(vj&b));if(!bs.length)continue;const bb=bs[rnd(bs.length)],ni=vi&~bb,nj=vj|bb;if(ni===5||nj===5)continue;
+      const e=rnd(D),ki=i*D+e,ke=j*D+e;if(e===d||!isF[ki]||!isF[ke])continue;const ui=G[ki],uj=G[ke],cs=[1,2,4].filter(c=>(uj&c)&&!(ui&c));if(!cs.length)continue;const cc2=cs[rnd(cs.length)],mi=ui|cc2,mj=uj&~cc2;if(mi===5||mj===5)continue;
+      G[k]=ni;G[kj]=nj;G[ki]=mi;G[ke]=mj;const f1=FU[i],f2=FU[j],a=pc(i),b=pc(j),x=dc(d),y=dc(e),gn=gap(),de=gn-gc+a-P[i]+b-P[j]+x-Q[d]+y-Q[e];
+      if(de<=0||Math.random()<Math.exp(-de/T)){gc=gn;P[i]=a;P[j]=b;Q[d]=x;Q[e]=y;cur+=de;if(cur<best-1e-6){best=cur;B=G.slice()}}else{FU[i]=f1;FU[j]=f2;G[k]=vi;G[kj]=vj;G[ki]=ui;G[ke]=uj}continue}
+    if(r<.45){G[k]=ops[d][rnd(ops[d].length)];if(G[k]===v)continue}else if(r<.65){k2=rnd(n)*D+d}else{k2=i*D+rnd(D)}
     if(k2>=0){if(!isF[k2]||G[k2]===v)continue;v2=G[k2];const d2=k2%D;if((v2&~mask[d])||(v&~mask[d2]))continue;G[k]=v2;G[k2]=v}
     const j=k2<0?i:k2/D|0,d2=k2<0?d:k2%D,f1=FU[i],f2=FU[j],a=pc(i),b=j===i?0:pc(j),x=dc(d),y=d2===d?0:dc(d2),gn=gap(),de=gn-gc+a-P[i]+(j===i?0:b-P[j])+x-Q[d]+(d2===d?0:y-Q[d2]);
     if(de<=0||Math.random()<Math.exp(-de/T)){gc=gn;P[i]=a;if(j!==i)P[j]=b;Q[d]=x;if(d2!==d)Q[d2]=y;cur+=de;if(cur<best-1e-6){best=cur;B=G.slice()}}else{FU[i]=f1;FU[j]=f2;G[k]=v;if(k2>=0)G[k2]=v2}}
-  return Array.from(B)}
+  // 最後檢查：同一天有人全天班、有人只上一班，試著互換一個班（另一天再換回來），能更好就換
+  G.set(B);for(let i=0;i<n;i++)P[i]=pc(i);for(let d=0;d<D;d++)Q[d]=dc(d);gc=gap();
+  for(let pass=0;pass<2;pass++)for(let d=0;d<D;d++)for(let i=0;i<n;i++){const k=i*D+d;if(G[k]!==7||!isF[k])continue;
+    for(let j=0;j<n;j++){const kj=j*D+d,vj=G[kj];if(j===i||!isF[kj]||![1,2,4].includes(vj))continue;let done=0;
+      for(const bb of[1,4,2]){if(done||(vj&bb))continue;const ni=7&~bb,nj=vj|bb;if(ni===5||nj===5)continue;
+        for(let e=0;e<D&&!done;e++){if(e===d)continue;const ki=i*D+e,ke=j*D+e;if(!isF[ki]||!isF[ke])continue;const ui=G[ki],uj=G[ke];
+          for(const c of[1,2,4]){if(!(uj&c)||(ui&c))continue;const mi=ui|c,mj=uj&~c;if(mi===5||mj===5)continue;
+            G[k]=ni;G[kj]=nj;G[ki]=mi;G[ke]=mj;const f1=FU[i],f2=FU[j],a=pc(i),b=pc(j),x=dc(d),y=dc(e),gn=gap(),de=gn-gc+a-P[i]+b-P[j]+x-Q[d]+y-Q[e];
+            if(de<-1e-6){gc=gn;P[i]=a;P[j]=b;Q[d]=x;Q[e]=y;done=1;break}FU[i]=f1;FU[j]=f2;G[k]=7;G[kj]=vj;G[ki]=ui;G[ke]=uj}}}
+      if(done)break}}
+  return Array.from(G)}
 function solverInput(M,from,keep,ms=6000){const st=staffOf(M).filter(s=>!s.del),ds=days(M.ym),toB=c=>NA(c)?0:[...c].reduce((a,x)=>a+BIT[x],0);
   const fix=st.map(s=>ds.map(d=>{const c=cellOf(M,s.id,d);if(closed(M,d))return 0;if(NA(c)||tF(M,d))return 0;if(d<from||M.ty?.[d]||M.sl?.[d]?.[s.id]||(keep&&M.lock[s.id+'_'+d]))return toB(c);return-1}));
   return{st,I:{n:st.length,D:ds.length,need:ds.map(d=>SH.map(s=>needB(M,d,s))),nw:st.map(s=>lead(M)&&lvl(s,'跟診')===1),ndoc:ds.map(d=>SH.map(s=>drs(M,d,s).length)),cc:ds.map(d=>[0,1].map(k=>{const b=drs(M,d,SH[k+1]);return drs(M,d,SH[k]).filter(x=>b.includes(x)).length})),fix,desk:st.map(s=>lvl(s,'櫃檯')>0),chair:st.map(s=>lvl(s,'跟診')>(lead(M)?1:0)),flow:st.map(s=>lvl(s,'流動')>0),con:st.map(s=>lvl(s,'諮詢')>0),k2s:st.map(s=>lvl(s,'諮詢')===2),flo:M.set.flo,cw:M.set.cw??1,dk2:st.map(s=>lvl(s,'櫃檯')===2),ch2:st.map(s=>lvl(s,'跟診')===2),sen:Math.min(M.set.desk,M.set.sen??1),
