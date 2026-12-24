@@ -11,6 +11,7 @@ const PRIVATE = ['生理假', '家庭照顧假', '公傷假', '產檢假', '陪�
 
 /** 第一次安裝時，在上方選這個函式按「執行」，完成授權。 */
 function authorize() {
+  ScriptApp.getProjectTriggers();
   const f = outFolder_();
   UrlFetchApp.getRequest('https://docs.google.com/');
   Logger.log('授權完成，班表會匯出到雲端硬碟資料匣：' + f.getName());
@@ -300,7 +301,7 @@ function export_(d) {
   const P = PropertiesService.getScriptProperties(), done = t => P.setProperty('EXP_' + d.ym, JSON.stringify({ t: t, id: file.getId() }));
   // 同一份檔、版面沒變：只改線上有變的格子，而且別人剛在試算表改過的格子不蓋掉
   const inc = inc_(ss, d.sheets);
-  if (inc) { dv_(ss, d.sheets); done(inc.pend ? 0 : Date.now()); return exportOut_(file, folder, name, d); }
+  if (inc) { dv_(ss, d.sheets); trig_(d.ym, file.getId()); done(inc.pend ? 0 : Date.now()); return exportOut_(file, folder, name, d); }
   const meta = JSON.parse(P.getProperty('EXP_' + d.ym) || 'null');
   if (meta && !d.force && ss.getSheetByName(SNAP) && file.getLastUpdated().getTime() > meta.t + 10000) throw new Error('sheet_changed');
   const old = ss.getSheets(), tag = '~' + Date.now();
@@ -308,6 +309,7 @@ function export_(d) {
   d.sheets.forEach((x, i) => fill_(ss.insertSheet(clean_(x.name), i), x));
   old.forEach(s => ss.deleteSheet(s));
   dv_(ss, d.sheets);
+  trig_(d.ym, file.getId());
   snap_(ss);
   ss.setActiveSheet(ss.getSheets()[0]);
   SpreadsheetApp.flush();
@@ -409,24 +411,58 @@ function pull_(d) {
   return { ok: true, list: list };
 }
 
-/* ---------- 週分工表的下拉選單（選單內容放在隱藏分頁，用公式扣掉同一班已經選過的人） ---------- */
+/* ---------- 週分工表：助理下拉選單、重複變紅色、選了別格的人自動對調 ---------- */
 const DVS = '_下拉選單（請勿修改）';
 function dv_(ss, sheets) {
-  const all = []; sheets.forEach(x => (x.dv || []).forEach(v => { const f = String(v[2] || ''); if (f.charAt(0) === '=' && f.length < 5000 && !/IMPORT|HYPERLINK|WEBSERVICE|IMAGE|QUERY|GOOGLEFINANCE/i.test(f)) all.push([x.name, v[0], v[1], f]); }));
-  let H = ss.getSheetByName(DVS);
-  if (!all.length) { if (H) ss.deleteSheet(H); return; }
-  if (!H) { H = ss.insertSheet(DVS, ss.getSheets().length); H.hideSheet(); }
-  H.clear();
-  const R = 25; if (H.getMaxColumns() < all.length) H.insertColumnsAfter(H.getMaxColumns(), all.length - H.getMaxColumns()); if (H.getMaxRows() < R) H.insertRowsAfter(H.getMaxRows(), R - H.getMaxRows());
-  H.getRange(1, 1, 1, all.length).setFormulas([all.map(a => a[3])]);
-  const by = {}; all.forEach((a, i) => (by[a[0]] = by[a[0]] || []).push([a[1], a[2], i + 1]));
-  Object.keys(by).forEach(n => {
-    const sh = ss.getSheetByName(n); if (!sh) return;
-    const L = by[n], rMax = Math.max.apply(null, L.map(x => x[0])), cMax = Math.max.apply(null, L.map(x => x[1]));
-    const g = Array.from({ length: rMax }, () => Array(cMax).fill(null));
-    L.forEach(x => { g[x[0] - 1][x[1] - 1] = SpreadsheetApp.newDataValidation().requireValueInRange(H.getRange(1, x[2], R, 1), true).setAllowInvalid(true).setHelpText('只會列出這一班有上班、會做這個工作的助理；同一班選過的人不會再出現').build(); });
-    sh.getRange(1, 1, rMax, cMax).setDataValidations(g);
+  const old = ss.getSheetByName(DVS); if (old) ss.deleteSheet(old);
+  sheets.forEach(x => {
+    const sh = ss.getSheetByName(String(x.name)); if (!sh) return;
+    const L = (x.dv || []).filter(v => Array.isArray(v[2]) && v[2].length);
+    if (L.length) {
+      const rMax = Math.max.apply(null, L.map(v => v[0])), cMax = Math.max.apply(null, L.map(v => v[1]));
+      const g = Array.from({ length: rMax }, () => Array(cMax).fill(null));
+      L.forEach(v => { g[v[0] - 1][v[1] - 1] = SpreadsheetApp.newDataValidation().requireValueInList(v[2].map(t => String(t).slice(0, 60)).slice(0, 40), true).setAllowInvalid(true).setHelpText('選這一班的助理；選了別格的人，兩人會自動對調').build(); });
+      sh.getRange(1, 1, rMax, cMax).setDataValidations(g);
+    }
+    if (x.cf && x.cf.length) {
+      const rules = x.cf.map(b => { const c = colL_(b[1]), a = c + b[0], z = c + '$' + b[0] + ':' + c + '$' + (b[0] + b[2] - 1);
+        return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(' + a + '<>"",' + a + '<>"還沒排",COUNTIF(' + z + ',REGEXREPLACE(' + a + ',"（.*$","")&"*")>1)').setBackground('#f8c7c7').setFontColor('#b00020').setRanges([sh.getRange(b[0], b[1], b[2], 1)]).build(); });
+      sh.setConditionalFormatRules(rules);
+    }
   });
+}
+function colL_(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+/** 每個月的排班表裝一個「有人編輯時」的觸發器；只留最近 12 個月，避免超過 Google 的數量上限。 */
+function trig_(ym, id) {
+  try {
+    const P = PropertiesService.getScriptProperties(), M = JSON.parse(P.getProperty('TRIG') || '{}'), T = ScriptApp.getProjectTriggers();
+    if (!T.some(t => t.getHandlerFunction() === 'onSheetEdit' && t.getTriggerSourceId() === id)) ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(id).onEdit().create();
+    M[ym] = id; const keep = Object.keys(M).sort().slice(-12), ids = keep.map(k => M[k]);
+    Object.keys(M).forEach(k => { if (keep.indexOf(k) < 0) delete M[k]; });
+    ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'onSheetEdit' && ids.indexOf(t.getTriggerSourceId()) < 0) ScriptApp.deleteTrigger(t); });
+    P.setProperty('TRIG', JSON.stringify(M));
+    return true;
+  } catch (e) { console.warn('觸發器沒裝上（可能還沒授權）', e); return false; }
+}
+const base_ = v => String(v || '').replace(/（.*$/, '').trim();
+/** 在週分工表選了同一班別格的人：把原本這格的人換到那一格（像拖拉交換）。 */
+function onSheetEdit(e) {
+  const r = e && e.range; if (!r || r.getNumRows() !== 1 || r.getNumColumns() !== 1) return;
+  const sh = r.getSheet(), col = r.getColumn(), row = r.getRow();
+  if (sh.getName().indexOf('第') !== 0 || col < 3 || col % 2 !== 1) return;
+  const nv = String(e.value == null ? r.getDisplayValue() : e.value), ov = String(e.oldValue == null ? '' : e.oldValue);
+  if (!nv || base_(nv) === base_(ov)) return;
+  const A = sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues().map(x => String(x[0]).trim());
+  let s0 = -1; for (let i = row - 1; i >= 0; i--) if (A[i]) { s0 = i + 1; break; }
+  if (s0 < 0 || ['早', '午', '晚'].indexOf(A[s0 - 1]) < 0) return;
+  let s1 = A.length; for (let i = s0; i < A.length; i++) if (A[i]) { s1 = i; break; }
+  const V = sh.getRange(s0, col, s1 - s0 + 1, 1).getDisplayValues();
+  for (let i = 0; i < V.length; i++) {
+    const rr = s0 + i; if (rr === row || base_(V[i][0]) !== base_(nv)) continue;
+    const g = sh.getRange(rr, col); let put = '';
+    if (ov) { put = base_(ov); const dv = g.getDataValidation(), list = dv && dv.getCriteriaValues && dv.getCriteriaValues()[0]; if (Array.isArray(list)) { const hit = list.filter(t => base_(t) === base_(ov))[0]; if (hit) put = hit; } }
+    g.setValue(put);
+  }
 }
 
 /* ---------- 小工具 ---------- */
