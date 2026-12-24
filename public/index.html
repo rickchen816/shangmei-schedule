@@ -459,7 +459,7 @@ Object.assign(act,{me(){sh={k:'me'};openSheet()},out(){(PS.on()?pushOff().catch(
   async acon(v,b){const a=R.ac.find(x=>x.user===v);b.disabled=true;try{R.ac=(await call('account',{user:v,id:a.id,role:a.role,on:!a.on})).list;toast(a.on?'已停用，'+v+'不能再登入':'已啟用')}catch(e){toast(e.message)}render()},
   async acall(v,b){const L=R.ac.filter(a=>!a.set&&a.on),o=[];b.disabled=true;for(const a of L){b.textContent=`產生中 ${o.length+1}／${L.length}`;const p=newPw();try{R.ac=(await call('account',{user:a.user,id:a.id,role:a.role,pass:p})).list;o.push([a.user,p])}catch(e){toast(e.message);break}}render();if(o.length)acShow(o)},
   async acp(){try{await navigator.clipboard.writeText(sh.text);toast('已複製')}catch{getSelection().selectAllChildren($('pwtx'));toast('請長按選取後複製')}},
-  async exp(){const ym=sh?.k==='exp'?sh.ym:U.ym,M=D.months[ym];if(R.busy||R.q.length)return toast('還在儲存，請稍等幾秒再匯出');clearTimeout(ex[ym]);const my=sh={k:'exp',ym};openSheet();try{my.x=await call('export',{ym,sheets:expSheets(M),file:1})}catch(e){my.er=e.message}if(sh===my&&$('dlg').open)openSheet()},
+  async exp(){const ym=sh?.k==='exp'?sh.ym:U.ym,M=D.months[ym];if(R.busy||R.q.length)return toast('還在儲存，請稍等幾秒再匯出');clearTimeout(ex[ym]);const my=sh={k:'exp',ym};openSheet();try{await pullSheets(1,ym);my.x=await call('export',{ym,sheets:expSheets(D.months[ym]||M),file:1})}catch(e){my.er=e.message}if(sh===my&&$('dlg').open)openSheet()},
   async shr(){const f=xFile(sh.x);try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')toast('這支手機不能直接分享，請改按「下載 Excel 檔」')}},
   dl(){const f=xFile(sh.x),u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('已下載，請到「下載項目」或「檔案」App 查看')}
 });
@@ -509,7 +509,7 @@ function take(x){if(x.me){R.me=x.me;U.who=x.me.mgr?'mgr':x.me.id}R.rev=x.rev;if(
   store.set('sm_data',JSON.stringify({me:R.me,docs:R.docs}))}
 function spread(){for(const c of Object.keys(D)){D[c]={};got[c]=1}for(const[p,d]of Object.entries(R.docs)){const[c,id]=p.split('/');if(D[c])D[c][id]=cp(d)}render();keepTok()}
 async function sync(full){if(!R.tok||R.busy||R.q.length||R.syncing)return;R.syncing=1;const tok=R.tok;
-  try{const x=await call('sync',{since:full||R.need?-1:R.rev});if(tok!==R.tok||R.busy||R.q.length)return;take(x);R.need=0;stat2()}
+  try{const x=await call('sync',{since:full||R.need?-1:R.rev});if(tok!==R.tok||R.busy||R.q.length)return;take(x);R.need=0;stat2();setTimeout(()=>pullSheets(),300)}
   catch(e){if(R.tok)stat2(e.net?'離線中，顯示上次的班表':e.message,1);if(!got.months){fail=esc(e.message);render()}}finally{R.syncing=0}}
 let ft;function queue(path,v){return new Promise((ok,no)=>{R.q.push({path,v,ok,no});clearTimeout(ft);ft=setTimeout(flush,20)})}
 async function flush(){if(R.busy||!R.q.length)return;if(R.rev<0){const e=new Error('班表還在更新，請稍等幾秒再改');R.q.splice(0).forEach(o=>o.no(e));spread();sync(1);return}R.busy=1;const L=R.q.splice(0,30);stat2('儲存中…');
@@ -526,7 +526,7 @@ function loginV(){$('who').hidden=true;$('nav').innerHTML='';if($('lu'))return;
     try{const x=await call('login',{user:$('lu').value.trim(),pass:$('lp').value});R.tok=x.token;R.msg='';store.set('sm_tok',x.token);$('main').innerHTML='';document.activeElement?.blur();take(x);if(x.me.must){sh={k:'pw',must:1};openSheet()}}
     catch(e){if($('le')){$('le').textContent=e.message;b.disabled=false;b.textContent='登入'}}})}
 // 發布後有修改，自動更新雲端的試算表
-const ex={};function autoExp(ym){clearTimeout(ex[ym]);ex[ym]=setTimeout(async()=>{if(!D.months[ym])return;if(R.busy||R.q.length)return autoExp(ym);stat2('更新雲端試算表…');try{await call('export',{ym,sheets:expSheets(D.months[ym])});stat2()}catch{stat2('雲端試算表沒更新到，請按匯出',1)}},6000)}
+const ex={};function autoExp(ym){clearTimeout(ex[ym]);ex[ym]=setTimeout(async()=>{if(!D.months[ym])return;if(R.busy||R.q.length||pulling)return autoExp(ym);stat2('更新雲端試算表…');try{await pullSheets(1,ym);await call('export',{ym,sheets:expSheets(D.months[ym])});stat2()}catch{stat2('雲端試算表沒更新到，請按匯出',1)}},6000)}
 const acctV=()=>{if(!R.ac){loadAc();return'<div class="note">讀取帳號中…</div>'}const L=R.ac,no=L.filter(a=>!a.set&&a.on).length;
   return`<p class="s">每個人用自己的姓名和密碼登入。助理只看得到已發布的班表；同事的假別只會顯示「請假」。</p>${no?`<button class="p" style="width:100%" data-a="acall">幫 ${no} 位還沒有密碼的人產生密碼</button>`:''}`+['最高管理者','主管','助理','醫師'].map(g=>{const X=L.filter(a=>a.role===g);return X.length?`<h3>${g}</h3>`+X.map(a=>`<div class="li"><div><b>${esc(a.user)}</b><br><small>${!a.on?'已停用':a.set?(a.last?'上次登入 '+esc(a.last.slice(5)):'有密碼，還沒登入過'):'還沒有密碼'}</small></div>${a.role==='最高管理者'&&!R.me?.owner?'':`<button data-a="acpw" data-v="${esc(a.user)}">${a.set?'重設密碼':'設定密碼'}</button>${a.user===R.me?.name||a.none?'':`<button data-a="acon" data-v="${esc(a.user)}">${a.on?'停用':'啟用'}</button>`}`}</div>`).join(''):''}).join('')};
 async function loadAc(){if(R.lac)return;R.lac=1;try{R.ac=(await call('accounts')).list}catch(e){toast(e.message)}R.lac=0;if(R.ac&&U.tab==='more'&&U.more==='acct')render()}
@@ -540,7 +540,18 @@ function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋�
   for(const d of ds){const cl=closed(M,d),c=st.map(s=>cl?'':cellOf(M,s.id,d)),sp=spT(M,d),note=[sp?sp[1]:cl&&cl!=='週日'?'休診：'+cl:hol(M.ym,d)||''].filter(Boolean).join('、');c.forEach((v,i)=>{if(v==='颱風假')A.red.push([A.rows.length+1,i+3])});
     const n0=c.length+3;if(cl){add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(()=>'假日'),note],Array(n0).fill('#fde9c4'));A.fg[A.rows.length-1]=['#000000','#000000',...c.map(()=>'#c62828'),'#000000'];continue}
     const gr=v=>v==='排休'||v==='',bgc=v=>gr(v)?'#e2efda':v==='特休'?'#ffff4d':'AENF'.includes(kind(v))?'#ffffff':KC[kind(v)];add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(v=>show(v)),note],[dc(d),dc(d),...c.map(bgc),'#ffffff']);A.fg[A.rows.length-1]=['#000000','#000000',...c.map(v=>gr(v)?'#2e8b3e':'#000000'),'#000000']}
-  const ft=(t,f)=>add(A,[t,'',...X.map(f),''],[HC,HC,...X.map(()=>'#f5f9fe'),'#ffffff']);ft('應上診',q=>q.due);ft('已排診',q=>q.x.t);ft('還差診',q=>Math.max(0,q.x.owe));ft('全天班',q=>q.x.full);ft('已休天',q=>q.x.off);ft('應休天',q=>q.x.offT);
+  // 底下的統計用公式：在試算表改班別，數字會馬上跟著變
+  const r1=4,r2=3+ds.length,CL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s},RG=i=>`${CL(i+2)}${r1}:${CL(i+2)}${r2}`,SHW=i=>ds.map(d=>closed(M,d)?'假日':show(cellOf(M,st[i].id,d))),
+    lt=t=>(t.match(/[早午晚]/g)||[]).length,cnt=(a,f)=>a.filter(f).length,LVX=LV.filter(t=>t!=='排休'),J=(k)=>k?(k>0?'+'+k:String(k)):'';A.fx=[];
+  const FX={
+    t:{v:q=>q.x.t,e:R=>`SUMPRODUCT(LEN(REGEXREPLACE(${R}&"","[^早午晚]","")))+2*COUNTIF(${R},"員旅")+COUNTIF(${R},"員旅1診")+2*COUNTIF(${R},"尾牙")+COUNTIF(${R},"尾牙1診")`,j:a=>a.reduce((s,t)=>s+lt(t),0)+2*cnt(a,t=>t==='員旅'||t==='尾牙')+cnt(a,t=>t==='員旅1診'||t==='尾牙1診')},
+    full:{v:q=>q.x.full,e:R=>`COUNTIF(${R},"早午晚")`,j:a=>cnt(a,t=>t==='早午晚')},
+    off:{v:q=>q.x.off,e:R=>`ROWS(${R})-COUNTIF(${R},"假日")-COUNTIF(${R},"颱風假")-SUMPRODUCT(--(LEN(REGEXREPLACE(${R}&"","[^早午晚]",""))>0))-COUNTIF(${R},"員旅*")-COUNTIF(${R},"尾牙*")`,j:a=>cnt(a,t=>t!=='假日'&&t!=='颱風假'&&!lt(t)&&!/^(員旅|尾牙)/.test(t))},
+    offT:{v:q=>q.x.offT,e:R=>`SUMPRODUCT(--ISNUMBER(MATCH(${R},{${LVX.map(t=>'"'+t+'"').join(',')}},0)))`,j:a=>cnt(a,t=>LVX.includes(t))},
+    due:{v:q=>q.due,e:R=>`-2*COUNTIF(${R},"特休")`,j:a=>-2*cnt(a,t=>t==='特休')}};
+  const FR={};const ft=(t,k,f)=>{const r=A.rows.length+1;FR[k]=r;add(A,[t,'',...X.map(f),''],[HC,HC,...X.map(()=>'#f5f9fe'),'#ffffff']);return r};
+  for(const[t,k]of[['應上診','due'],['已排診','t'],['還差診','owe'],['全天班','full'],['已休天','off'],['應休天','offT']]){const r=ft(t,k,q=>k==='owe'?Math.max(0,q.x.owe):FX[k].v(q));
+    X.forEach((q,i)=>{const c=CL(i+2);if(k==='owe'){const K=q.x.owe-(q.due-q.x.t);A.fx.push([r,i+3,`=MAX(0,${c}${FR.due}-${c}${FR.t}${J(K)})`]);return}const F=FX[k],K=F.v(q)-F.j(SHW(i));A.fx.push([r,i+3,`=${F.e(RG(i))}${J(K)}`])})}
   const WK=[];for(const d of ds){if(wd(M.ym,d)===0&&closed(M,d))continue;const k=weekNo(M.ym,d);if(!WK.length||WK.at(-1).k!==k)WK.push({k,d:[]});WK.at(-1).d.push(d)}
   const blk=(d,s)=>{const cl=closed(M,d);if(cl)return s==='早'?[['休診',cl==='週日'?'':cl]]:[];const R0=roles(M,d,s),D0=drs(M,d,s);if(!R0.list.length&&!D0.length)return[];const o=[],grp=(k,lab)=>R0.list.filter(x=>x.r===k&&!x.dr).forEach((x,i)=>o.push([i?'':lab,nm(x.id)+(x.jr?'（初階）':'')]));
     grp('櫃檯','櫃檯');if(D0.length)o.push(['看診醫師','跟診助理']);D0.forEach(i=>{const A=R0.list.filter(x=>x.dr===i).sort((x,y)=>!!x.jr-!!y.jr);if(!A.length)o.push([nm(i),'還沒排']);A.forEach((x,j)=>o.push([j?'':nm(i),nm(x.id)+(x.jr?'（新人）':'')]))});const nD=o.length;grp('流動','流動');grp('諮詢','諮詢');R0.list.filter(x=>!x.dr&&!['櫃檯','流動','諮詢'].includes(x.r)).forEach((x,i)=>o.push([i?'':'支援',nm(x.id)]));
@@ -552,7 +563,8 @@ function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋�
       for(let j=0;j<n;j++){L.forEach((x,i)=>{const p=x[j];if(!p)return;if(['櫃檯','流動','諮詢','支援','還缺','休診','看診醫師'].includes(p[0]))S.bd.push([r0+j,2+2*i]);if(p[1]==='跟診助理')S.bd.push([r0+j,3+2*i])});add(S,[j?'':lab,...L.flatMap(x=>x[j]||['',''])],[c,...W.flatMap(()=>['#ffffff','#ffffff'])])}S.bd.push([r0,1]);if(n>1)S.mg.push([r0,1,n,1]);S.bx.push([r0,1,n,1]);W.forEach((_,i)=>S.bx.push([r0,2+2*i,n,2]))}
     return S});
   const ty=LV.filter(t=>t!=='請假'),S=sheet('統計','統計',['助理','應上診','其中上月欠診','已排診','還差診','帶到下月','已休天','應休天','早班','午班','晚班','全天班','颱風假診',...ty.map(t=>t+'（天）')],[80,...Array(12).fill(70),...ty.map(()=>76)]);
-  st.forEach((s,i)=>{const x=X[i].x;add(S,[s.name,X[i].due,x.car,x.t,Math.max(0,x.owe),next(M,s.id),x.off,x.offT,...x.n,x.full,x.ty,...ty.map(t=>ds.reduce((a,d)=>{const l=M.sl?.[d]?.[s.id];return a+(!closed(M,d)&&cellOf(M,s.id,d)===t?1:l&&!l.full&&l.t===t?l.s.length/2:0)},0))])});
+  S.fx=[];st.forEach((s,i)=>{const x=X[i].x,r=S.rows.length+1,c=CL(i+2),ref=k=>`='月班表'!${c}${FR[k]}`;add(S,[s.name,X[i].due,x.car,x.t,Math.max(0,x.owe),next(M,s.id),x.off,x.offT,...x.n,x.full,x.ty,...ty.map(t=>ds.reduce((a,d)=>{const l=M.sl?.[d]?.[s.id];return a+(!closed(M,d)&&cellOf(M,s.id,d)===t?1:l&&!l.full&&l.t===t?l.s.length/2:0)},0))]);
+    [[2,'due'],[4,'t'],[5,'owe'],[7,'off'],[8,'offT'],[12,'full']].forEach(([col,k])=>S.fx.push([r,col,ref(k)]));const a=SHW(i);SH.forEach((q,j)=>{const K=x.n[j]-cnt(a,t=>t.includes(q));S.fx.push([r,9+j,`=COUNTIF('月班表'!${RG(i)},"*${q}*")${J(K)}`])})});
   return[A,...WS,S]}
 
 async function start(){db={doc:p=>({set:v=>queue(p,cp(v)),delete:()=>queue(p,null)})};
@@ -584,7 +596,49 @@ const pushV=()=>{if(!R.me?.mgr)return'';let b;
     :`<p class="s">開啟後，有人送出請假或換班申請時，這支手機會跳通知，App 圖示上也會顯示還沒處理的件數。</p><button class="p" style="width:100%" data-a="pon">開啟這支手機的通知</button>`;
   return`<h3 style="margin-top:18px">申請通知</h3>`+b};
 
-self.__t={lostList,used,setTrip,setTy,unTrip,skip:()=>put('months/'+U.ym,{...M0(),step:4}),base,need,carry,next,solve,teamOf,team,solverInput,applySol,issues,stat,diff,get D(){return D},staffOf,blank,roles};
+/* ---------- 雲端試算表改過的地方，同步回線上排班 ---------- */
+const parseCell=t=>{t=String(t??'').replace(/\s/g,'');if(!t||t==='休')return'';if(/^[早午晚]+$/.test(t))return SH.filter(s=>t.includes(s)).join('');const m=t.match(/^(員旅|尾牙)([12])?診?$/);if(m)return m[1]+(m[2]==='1'?'1':'');return LV.includes(t)?t:null};
+const stripN=t=>String(t||'').replace(/（.*?）|\(.*?\)/g,'').trim();
+function monthGrid(rows,M){const H=rows[2]||[],o={};for(let r=3;r<rows.length;r++){const m=String(rows[r][0]||'').match(/^(\d+)\/(\d+)$/);if(!m||+m[1]!==+M.ym.slice(5))continue;const d=+m[2];for(let c=2;c<H.length;c++){const n=String(H[c]||'').trim();if(n&&n!=='備註')(o[d]??={})[n]=String(rows[r][c]??'').trim()}}return o}
+function weekGrid(rows,M,o={}){const H=rows[2]||[],cols=[];for(let c=1;c<H.length;c+=2){const m=String(H[c]||'').match(/^(\d+)\/(\d+)/);if(m&&+m[1]===+M.ym.slice(5))cols.push([c,+m[2]])}
+  let sec='';for(let r=3;r<rows.length;r++){const a=String(rows[r][0]||'').trim();if(a)sec=a;if(!SH.includes(sec))continue;for(const[c,d]of cols){((o[d]??={})[sec]??=[]).push([String(rows[r][c]??'').trim(),String(rows[r][c+1]??'').trim()])}}return o}
+function blockOf(P){const o={docs:[],jobs:{}},LB={'櫃檯':1,'流動':1,'諮詢':1,'支援':1};let cur=null,doc=null;
+  for(const[L,R]of P||[]){if(L==='看診醫師'){cur='doc';doc=null;continue}if(L==='還缺'||L==='休診'){cur=null;continue}if(!L&&!R){if(cur==='doc')cur=null;continue}
+    if(LB[L]){cur=L;doc=null}else if(L){cur='doc';doc=stripN(L);o.docs.push(doc)}
+    const n=stripN(R);if(n&&n!=='還沒排'&&cur)o.jobs[n]=cur==='doc'?(doc?'doc:'+doc:'支援'):cur}
+  o.docs.sort();return o}
+function docFlip(M,d,s,v){const k=d+s,a=std(M,d,s),xa=M.add?.[d]?.[v],was=drs(M,d,s).includes(v),L=M.dl?.[d]||{};
+  if(was&&xa?.s.includes(s)&&!a.includes(v)){xa.s=xa.s.replace(s,'');if(!xa.s)delete M.add[d][v]}else if(was&&!a.includes(v)){for(const i in L)if(L[i].sub===v)L[i].sub=''}else if(!was&&a.includes(v)){const l=L[v];l.s=l.s.replace(s,'');if(!l.s)delete L[v]}else M.drs[k]=was?a.filter(x=>x!==v):[...a,v];
+  if(M.pin[k])for(const p in M.pin[k])if(M.pin[k][p]==='跟診:'+v)delete M.pin[k][p]}
+function setCell(M,id,d,c){const row=days(M.ym).map(x=>cellOf(M,id,x));row[d-1]=c;M.cells[id]=row;if(M.sl?.[d])delete M.sl[d][id];for(const x of SH){const k=d+x,o=M.pin[k];if(!o||!o[id])continue;if(!c.includes(x)||LV.includes(c))delete o[id];if(!Object.keys(o).length)delete M.pin[k]}}
+// before＝上次匯出時的內容，now＝現在試算表的內容；只套用試算表上真的改過的格子
+function sheetMerge(M0,x){const M=cp(M0),st=staffOf(M),byN=Object.fromEntries(st.map(p=>[p.name,p])),drN=Object.fromEntries(Object.values(D.doctors||{}).filter(p=>!p.del).map(p=>[p.name,p])),L=[],W=[];
+  const appT=Math.max(0,...Object.values(D.logs||{}).filter(l=>l.ym===M.ym).map(l=>l.t||0)),sheetNewer=x.mod>appT,B=x.before||{},N=x.now||{};
+  const mB=monthGrid(B['月班表']||[],M),mN=monthGrid(N['月班表']||[],M);
+  for(const d in mN)for(const n in mN[d]){const b=mB[d]?.[n],v=mN[d][n];if(b===undefined||b===v)continue;const p=byN[n],dd=+d;if(!p){W.push(`${md(M.ym,dd)} 找不到「${n}」`);continue}
+    if(closed(M,dd)){W.push(`${md(M.ym,dd)} 是休診日，${n} 的「${v}」沒有同步`);continue}const c=parseCell(v);if(c===null){W.push(`${md(M.ym,dd)} ${n} 的「${v}」看不懂，沒有同步`);continue}
+    const now=show(cellOf(M,p.id,dd));if(now!==b&&!sheetNewer)continue;if(show(c)===now)continue;setCell(M,p.id,dd,c);L.push(`${md(M.ym,dd)} ${n}：${now} → ${show(c)}`)}
+  let wB={},wN={};for(const k in B)if(k.startsWith('第'))weekGrid(B[k],M,wB);for(const k in N)if(k.startsWith('第'))weekGrid(N[k],M,wN);
+  for(const d in wN)for(const s of SH){const dd=+d;if(closed(M,dd))continue;const b=blockOf(wB[d]?.[s]),n=blockOf(wN[d]?.[s]);if(JSON.stringify(b)===JSON.stringify(n))continue;
+    for(const dn of new Set([...b.docs,...n.docs])){const inB=b.docs.includes(dn),inN=n.docs.includes(dn);if(inB===inN)continue;const q=drN[dn];if(!q){W.push(`${md(M.ym,dd)} ${s}班找不到「${dn}」醫師`);continue}if(drs(M,dd,s).includes(q.id)!==inN){docFlip(M,dd,s,q.id);L.push(`${md(M.ym,dd)} ${s}班 ${inN?'加入':'取消'} ${dn}醫師看診`)}}
+    const ch=[...new Set([...Object.keys(b.jobs),...Object.keys(n.jobs)])].filter(k=>b.jobs[k]!==n.jobs[k]);if(!ch.length)continue;
+    const k=dd+s;for(const y of roles(M,dd,s).list)(M.pin[k]??={})[y.id]=jobV(y);
+    for(const nn of ch){const p=byN[nn];if(!p){W.push(`${md(M.ym,dd)} ${s}班找不到「${nn}」`);continue}const j=n.jobs[nn];let c=cellOf(M,p.id,dd);
+      if(!j){if(c.includes(s)&&!LV.includes(c)){M.pin[k][p.id]='未分工';L.push(`${md(M.ym,dd)} ${s}班 ${nn} 取消工作`)}continue}
+      let v=j;if(j.startsWith('doc:')){const q=drN[j.slice(4)];if(!q||!drs(M,dd,s).includes(q.id)){W.push(`${md(M.ym,dd)} ${s}班 ${nn} 跟的醫師「${j.slice(4)}」沒有看診`);continue}v='跟診:'+q.id}
+      if(!c.includes(s)||LV.includes(c)||isT(c)){if(LV.includes(c)||isT(c)){W.push(`${md(M.ym,dd)} ${nn} 當天是${show(c)}，${s}班的工作沒有同步`);continue}c=SH.filter(t=>t===s||c.includes(t)).join('');setCell(M,p.id,dd,c);(M.pin[k]??={})}
+      M.pin[k][p.id]=v;L.push(`${md(M.ym,dd)} ${s}班 ${nn} 改做${jobT(v)}`)}}
+  return{M,L,W}}
+let pullAt=0,pulling=0;
+async function pullSheets(force,only){if(!R.me?.mgr||pulling||R.busy||R.q.length)return;if(!force&&Date.now()-pullAt<90000)return;if($('dlg').open&&!only)return;pulling=1;pullAt=Date.now();
+  try{const yms=only?[only]:Object.keys(D.months).filter(y=>D.months[y]).sort().slice(-6);if(!yms.length)return;const x=await call('pull',{yms});const ack=[];
+    for(const it of x.list||[]){const A=D.months[it.ym];if(!A){ack.push(it);continue}const{M,L,W}=sheetMerge(A,it);if(!L.length){ack.push(it);if(W.length)toast(W[0]);continue}
+      await Promise.all([put('months/'+it.ym,M),log(`從雲端試算表同步 ${it.ym}（${L.length} 處）`,[...L,...W.map(w=>'沒同步：'+w)],A,it.ym)]);
+      toast(`已同步雲端試算表 ${L.length} 處修改${W.length?`，${W.length} 處看不懂沒同步`:''}`);await call('export',{ym:it.ym,sheets:expSheets(D.months[it.ym])}).catch(()=>{})}
+    if(ack.length)await call('pull',{ack:ack.map(a=>({ym:a.ym,mod:a.mod}))}).catch(()=>{})}
+  catch(e){console.warn('同步試算表失敗',e)}finally{pulling=0}}
+
+self.__t={call,expSheets,pullSheets,sheetMerge,show,cellOf,staffOf,nm,lostList,used,setTrip,setTy,unTrip,skip:()=>put('months/'+U.ym,{...M0(),step:4}),base,need,carry,next,solve,teamOf,team,solverInput,applySol,issues,stat,diff,get D(){return D},staffOf,blank,roles};
 start();
 }
 </script></body></html>

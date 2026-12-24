@@ -30,6 +30,7 @@ function doPost(e) {
     if (q.action === 'export') { boss_(me); return out_(export_(d)); }
     if (q.action === 'accounts') { boss_(me); return out_({ ok: true, list: accounts_() }); }
     if (q.action === 'badge') return out_(badge_(me));
+    if (q.action === 'pull') { boss_(me); return out_(pull_(d)); }
     if (q.action === 'vapid') return out_({ ok: true, key: vapid_().pub });
     if (q.action === 'pushtest') { if (!me.mgr) throw new Error('沒有權限'); return out_({ ok: true, sent: notify_(null, me.name) }); }
     const lock = LockService.getScriptLock();
@@ -300,8 +301,10 @@ function export_(d) {
   old.forEach((s, i) => s.setName(tag + i));
   d.sheets.forEach((x, i) => fill_(ss.insertSheet(clean_(x.name), i), x));
   old.forEach(s => ss.deleteSheet(s));
+  snap_(ss);
   ss.setActiveSheet(ss.getSheets()[0]);
   SpreadsheetApp.flush();
+  PropertiesService.getScriptProperties().setProperty('EXP_' + d.ym, JSON.stringify({ t: Date.now(), id: file.getId() }));
   const id = file.getId(), out = { ok: true, name: name, url: 'https://docs.google.com/spreadsheets/d/' + id + '/edit', folder: folder.getUrl(), at: now_() };
   if (d.file) {
     const r = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
@@ -324,8 +327,39 @@ function fill_(sh, x) {
   (x.w || []).forEach((w, i) => sh.setColumnWidth(i + 1, w));
   (x.bd || []).forEach(p => sh.getRange(p[0], p[1]).setFontWeight('bold'));
   (x.mg || []).forEach(m => sh.getRange(m[0], m[1], m[2], m[3]).merge());
+  (x.fx || []).forEach(f => { const v = String(f[2] || ''); if (v.charAt(0) === '=' && v.length < 2000 && !/IMPORT|HYPERLINK|WEBSERVICE|IMAGE|QUERY|GOOGLEFINANCE/i.test(v)) sh.getRange(f[0], f[1]).setNumberFormat('0.##').setFormula(v); });
   (x.bx || []).forEach(m => sh.getRange(m[0], m[1], m[2], m[3]).setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM));
   sh.setFrozenRows(x.head + 1); sh.setFrozenColumns(x.fc || 1);
+}
+
+/* ---------- 雲端試算表改過的地方，交給 App 比對後同步回來 ---------- */
+const SNAP = '_同步用（請勿修改）';
+function grid_(ss) {
+  const o = {};
+  ss.getSheets().forEach(sh => { const n = sh.getName(); if (n === '月班表' || n.indexOf('第') === 0) { const r = sh.getDataRange(); o[n] = r.getDisplayValues(); } });
+  return o;
+}
+function snap_(ss) {
+  const old = ss.getSheetByName(SNAP); if (old) ss.deleteSheet(old);
+  SpreadsheetApp.flush();
+  const c = chunks_(JSON.stringify(grid_(ss))), sh = ss.insertSheet(SNAP, ss.getSheets().length);
+  sh.getRange(1, 1, 1, c.length).setNumberFormat('@').setValues([c]);
+  sh.hideSheet();
+}
+function pull_(d) {
+  const P = PropertiesService.getScriptProperties();
+  (d.ack || []).slice(0, 12).forEach(a => { const k = 'EXP_' + a.ym, m = JSON.parse(P.getProperty(k) || 'null'); if (m && /^\d{4}-\d{2}$/.test(a.ym)) { m.t = Math.max(m.t, Number(a.mod) || 0); P.setProperty(k, JSON.stringify(m)); } });
+  const list = [];
+  (d.yms || []).slice(0, 6).forEach(ym => {
+    if (!/^\d{4}-\d{2}$/.test(ym)) return;
+    const m = JSON.parse(P.getProperty('EXP_' + ym) || 'null'); if (!m) return;
+    let f; try { f = DriveApp.getFileById(m.id); if (f.isTrashed()) return; } catch (e) { return; }
+    const mod = f.getLastUpdated().getTime(); if (mod <= m.t + 10000) return;
+    const ss = SpreadsheetApp.openById(m.id), sn = ss.getSheetByName(SNAP); if (!sn) return;
+    let before; try { before = JSON.parse(sn.getRange(1, 1, 1, sn.getLastColumn()).getValues()[0].join('')); } catch (e) { return; }
+    list.push({ ym: ym, mod: mod, before: before, now: grid_(ss) });
+  });
+  return { ok: true, list: list };
 }
 
 /* ---------- 小工具 ---------- */
