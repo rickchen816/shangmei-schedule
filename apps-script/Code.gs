@@ -300,7 +300,7 @@ function export_(d) {
   else { ss = SpreadsheetApp.create(name); file = DriveApp.getFileById(ss.getId()); file.moveTo(folder); ss.setSpreadsheetTimeZone(TZ); }
   const P = PropertiesService.getScriptProperties(), done = t => P.setProperty('EXP_' + d.ym, JSON.stringify({ t: t, id: file.getId() }));
   // 同一份檔、版面沒變：只改線上有變的格子，而且別人剛在試算表改過的格子不蓋掉
-  const inc = inc_(ss, d.sheets);
+  const inc = inc_(ss, d.sheets, !!d.merged);
   if (inc) { dv_(ss, d.sheets); trig_(d.ym, file.getId()); done(inc.pend ? 0 : Date.now()); return exportOut_(file, folder, name, d); }
   const meta = JSON.parse(P.getProperty('EXP_' + d.ym) || 'null');
   if (meta && !d.force && ss.getSheetByName(SNAP) && file.getLastUpdated().getTime() > meta.t + 10000) throw new Error('sheet_changed');
@@ -357,7 +357,7 @@ function snapPut_(ss, o) {
   sn.clearContents(); sn.getRange(1, 1, 1, c.length).setNumberFormat('@').setValues([c]);
 }
 /** 逐格更新。版面不同（列數或分頁不一樣）就回傳 null，改成整份重做。 */
-function inc_(ss, sheets) {
+function inc_(ss, sheets, merged) {
   const S = snapGet_(ss); if (!S) return null;
   const W = sheets.map(x => {
     const sh = ss.getSheetByName(String(x.name)), B = S[x.name];
@@ -373,12 +373,11 @@ function inc_(ss, sheets) {
     const bd = {}; (x.bd || []).forEach(p => { bd[key(p[0], p[1])] = 1; });
     const wh = {}; (x.red || []).forEach(p => { wh[key(p[0], p[1])] = 1; });
     for (let r = 0; r < x.rows.length; r++) for (let c = 0; c < w.C; c++) {
-      const was = w.B[r][c], now = cur[r][c];
+      const now = cur[r][c], was = merged ? now : w.B[r][c];
       if (fx[key(r + 1, c + 1)]) continue;
-      if (now !== was) pend++;
       const v = x.rows[r][c] === undefined ? '' : x.rows[r][c], sv = String(v);
-      if (sv === was) continue;
-      if (now !== was) continue; // 試算表上剛被改過：留給下次同步，不蓋掉
+      if (sv === now) { if (w.B[r][c] !== sv) { w.B[r][c] = sv; n++; } continue; }
+      if (now !== was) { pend++; continue; } // 試算表上剛被改過：留給下次同步，不蓋掉
       todo.push([w, r, c, v, (x.bg[r] || [])[c] || '#ffffff', wh[key(r + 1, c + 1)] ? '#ffffff' : ((x.fg && x.fg[r]) || [])[c] || '#000000', bd[key(r + 1, c + 1)] || r === x.head]);
       w.B[r][c] = sv; n++;
     }
@@ -444,11 +443,37 @@ function trig_(ym, id) {
     return true;
   } catch (e) { console.warn('觸發器沒裝上（可能還沒授權）', e); return false; }
 }
+/** 在月班表改了某人某天的班：週分工表那天先跟著改（少的班把名字拿掉、多的班放進「支援（未安排）」），App 同步時再重新分工。 */
+function monthEdit_(e, sh, row, col) {
+  if (row < 4 || col < 3) return;
+  const md = String(sh.getRange(row, 1).getDisplayValue()).trim(), name = String(sh.getRange(3, col).getDisplayValue()).trim();
+  if (!/^\d+\/\d+$/.test(md) || !name || name === '備註') return;
+  const sft = v => { v = String(v || ''); return /[早午晚]/.test(v) && !/休|假/.test(v) ? ['早', '午', '晚'].filter(x => v.indexOf(x) >= 0) : []; };
+  const was = sft(e.oldValue), now = sft(e.value == null ? sh.getRange(row, col).getDisplayValue() : e.value);
+  const gone = was.filter(x => now.indexOf(x) < 0), add = now.filter(x => was.indexOf(x) < 0);
+  if (!gone.length && !add.length) return;
+  sh.getParent().getSheets().forEach(w => {
+    if (w.getName().indexOf('第') !== 0) return;
+    const H = w.getRange(3, 1, 1, w.getLastColumn()).getDisplayValues()[0];
+    const lc = H.findIndex(t => String(t).indexOf(md + '（') === 0); if (lc < 0) return;
+    const L = lc + 1, C = lc + 2, last = w.getLastRow(), A = w.getRange(1, 1, last, 1).getDisplayValues().map(x => String(x[0]).trim());
+    const LV = w.getRange(1, L, last, 1).getDisplayValues().map(x => String(x[0]).trim()), CV = w.getRange(1, C, last, 1).getDisplayValues().map(x => String(x[0]).trim());
+    const block = s => { const a = A.indexOf(s); if (a < 0) return null; let b = last; for (let i = a + 1; i < last; i++) if (A[i]) { b = i; break; } return [a, b]; };
+    gone.forEach(s => { const k = block(s); if (!k) return; for (let i = k[0]; i < k[1]; i++) if (base_(CV[i]) === name) { w.getRange(i + 1, C).setValue(''); CV[i] = ''; } });
+    add.forEach(s => {
+      const k = block(s); if (!k) return;
+      if (CV.slice(k[0], k[1]).some(v => base_(v) === name)) return;
+      const sp = LV.slice(k[0], k[1]).findIndex(v => v.indexOf('支援') === 0); if (sp < 0) return;
+      for (let i = k[0] + sp; i < k[1]; i++) if (!CV[i] && (i === k[0] + sp || !LV[i])) { w.getRange(i + 1, C).setValue(name); CV[i] = name; return; }
+    });
+  });
+}
 const base_ = v => String(v || '').replace(/（.*$/, '').trim();
 /** 在週分工表選了同一班別格的人：把原本這格的人換到那一格（像拖拉交換）。 */
 function onSheetEdit(e) {
   const r = e && e.range; if (!r || r.getNumRows() !== 1 || r.getNumColumns() !== 1) return;
   const sh = r.getSheet(), col = r.getColumn(), row = r.getRow();
+  if (sh.getName() === '月班表') return monthEdit_(e, sh, row, col);
   if (sh.getName().indexOf('第') !== 0 || col < 3 || col % 2 !== 1) return;
   const nv = String(e.value == null ? r.getDisplayValue() : e.value), ov = String(e.oldValue == null ? '' : e.oldValue);
   if (!nv || base_(nv) === base_(ov)) return;

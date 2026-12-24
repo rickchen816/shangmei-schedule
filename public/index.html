@@ -659,12 +659,12 @@ function sheetMerge(M0,x){const M=cp(M0),st=staffOf(M),byN=Object.fromEntries(st
       if(M.pin[k][p.id]===v)continue;M.pin[k][p.id]=v;L.push(`${md(M.ym,dd)} ${s}班 ${nn} 改做${jobT(v)}`)}}
   return{M,L,W}}
 let pullAt=0,pulling=0;
-async function expNow(ym,file){const go=f=>call('export',{ym,sheets:expSheets(D.months[ym]),file,force:f});try{return await go(0)}catch(e){if(e.code!=='sheet_changed')throw e;pulling=0;await pullSheets(1,ym,1);return await go(1)}}
+async function expNow(ym,file,merged){const go=f=>call('export',{ym,sheets:expSheets(D.months[ym]),file,force:f,merged:merged?1:0});try{return await go(0)}catch(e){if(e.code!=='sheet_changed')throw e;pulling=0;await pullSheets(1,ym,1);return await go(1)}}
 async function pullSheets(force,only,noExp){if(!R.me?.mgr||pulling||R.busy||R.q.length)return;if(!force&&Date.now()-pullAt<90000)return;if($('dlg').open&&!only)return;pulling=1;pullAt=Date.now();
   try{const yms=only?[only]:Object.keys(D.months).filter(y=>D.months[y]).sort().slice(-6);if(!yms.length)return;const x=await call('pull',{yms});const ack=[];
     for(const it of x.list||[]){const A=D.months[it.ym];if(!A){ack.push(it);continue}const{M,L,W}=sheetMerge(A,it);if(!L.length){ack.push(it);if(W.length)toast(W[0]);continue}
       await Promise.all([put('months/'+it.ym,M),log(`從雲端試算表同步 ${it.ym}（${L.length} 處）`,[...L,...W.map(w=>'沒同步：'+w)],A,it.ym)]);
-      toast(`已同步雲端試算表 ${L.length} 處修改${W.length?`，${W.length} 處看不懂沒同步`:''}`);if(!noExp)await expNow(it.ym).catch(()=>{})}
+      toast(`已同步雲端試算表 ${L.length} 處修改${W.length?`，${W.length} 處看不懂沒同步`:''}`);if(!noExp)await expNow(it.ym,0,1).catch(()=>{})}
     if(ack.length)await call('pull',{ack:ack.map(a=>({ym:a.ym,mod:a.mod}))}).catch(()=>{})}
   catch(e){console.warn('同步試算表失敗',e)}finally{pulling=0}}
 
