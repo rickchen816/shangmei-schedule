@@ -32,11 +32,11 @@ dialog{border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink
 #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;max-width:90vw;z-index:9}#toast:empty{display:none}progress{width:100%;height:12px;accent-color:var(--pri)}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;text-align:left}.gp{font-style:normal;font-size:20px;line-height:1;color:var(--dim);display:grid;place-items:center;width:36px;min-height:36px;touch-action:none;cursor:grab;border-right:1px solid var(--line)}.ghost{position:fixed;white-space:nowrap;width:auto!important;z-index:20;margin:0;pointer-events:none;box-shadow:0 8px 24px #0006;border:2px solid var(--pri);opacity:.95}.src{opacity:.35}.can{outline:2px dashed var(--pri);outline-offset:1px}.hot{background:var(--pri)!important;color:var(--prit)!important}.hot small,.hot .gp{color:inherit}.dging,.dging *{cursor:grabbing!important}.hole{display:inline-flex;align-items:center;min-height:44px;padding:4px 14px;border:2px dashed var(--bad);border-radius:10px;color:var(--bad);font-weight:700}.cw{display:inline-flex}.cw .chip{border-radius:10px 0 0 10px}.cx{border-left:0;border-radius:0 10px 10px 0;padding:4px 12px;color:var(--bad);font-weight:700}.dging .cx{opacity:.3}.cnt{font-size:16px;font-weight:700;color:var(--dim);margin-left:2px}.cnt.bad{color:var(--bad)}.dbar{position:sticky;top:-18px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--sa);border:1px solid var(--pri);border-radius:12px;padding:8px 10px;margin:0 0 10px}.dbar span{flex:1;min-width:140px}.dbar button{min-height:40px}.hole.add{border-color:var(--line);color:var(--dim);font-weight:400;font-size:14px}
 .pool{margin-top:8px;background:var(--pan);border-radius:12px;padding:4px 12px 12px}.pool summary{min-height:40px;display:list-item;line-height:40px;font-size:15px}
-.lk{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.lk:focus-visible{outline:2px solid var(--acc,#2b6cb0)}header{padding-top:max(10px,env(safe-area-inset-top))}nav{padding-bottom:env(safe-area-inset-bottom)}nav:empty{display:none}#who{width:auto;max-width:170px;background:#fff;color:#14233a;border:0;border-radius:10px;font-weight:700}#who[hidden]{display:none}#st.err{font-weight:700;text-decoration:underline}
+.lk{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.lk:focus-visible{outline:2px solid var(--acc,#2b6cb0)}header{padding-top:max(10px,env(safe-area-inset-top))}nav{padding-bottom:env(safe-area-inset-bottom)}nav:empty{display:none}#who{width:auto;max-width:170px;background:#fff;color:#14233a;border:0;border-radius:10px;font-weight:700}#who[hidden]{display:none}#st.err{font-weight:700;text-decoration:underline}#sy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:44px;min-width:64px;padding:2px 10px;margin-right:8px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;line-height:1.1}#sy[hidden]{display:none}#sy b{font-size:18px}#sy small,#sy b{color:#fff}#sy small{font-size:11px;white-space:nowrap}#sy.on b{animation:syr 1s linear infinite}@keyframes syr{to{transform:rotate(360deg)}}
 .login{max-width:420px;margin:6vh auto 0}.login img{width:84px;height:84px;border-radius:20px;display:block;margin:0 auto 14px}.login h2{text-align:center;margin-bottom:18px}.login label{margin:14px 0 0;font-weight:500}.login .p{width:100%;margin-top:20px;min-height:50px}.login .er{color:var(--bad);min-height:24px;margin-top:10px}
 #pwtx{white-space:pre-wrap;user-select:all}a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none;margin-top:10px;text-align:center}
 </style></head><body>
-<header><h1>尚美線上排班<span id="st" role="status">板橋尚美牙醫診所</span></h1><button id="who" data-a="me" hidden></button></header>
+<header><h1>尚美線上排班<span id="st" role="status">板橋尚美牙醫診所</span></h1><button id="sy" data-a="syn" hidden aria-label="和雲端同步"><b aria-hidden="true">⟳</b><small id="syt">同步</small></button><button id="who" data-a="me" hidden></button></header>
 <main id="main"><p>正在讀取班表…</p></main><nav id="nav" aria-label="主選單"></nav><dialog id="dlg"></dialog><div id="toast" role="status"></div>
 <script>
 {
@@ -317,7 +317,7 @@ function sumT(M){const ft=fullT(staffOf(M).map(s=>nums(M,s)));return`<details cl
 function grid(M){const st=staffOf(M);return`<div class="scroll big" id="gr"><table class="mt"><thead><tr><th>日期${st.map(s=>`<th>${esc(s.name)}`).join('')}</thead><tbody>${days(M.ym).map(d=>{const c=closed(M,d);const sp=spT(M,d);return`<tr><th class="${sp?sp[0]:dcl(M.ym,d)}" ${sp?`title="${esc(sp[1])}"`:''}><button data-a="day" data-v="${d}" style="border:0;background:none;padding:0;min-height:36px">${md(M.ym,d)} ${WD[wd(M.ym,d)]}</button>${c?`<td class="${hol(M.ym,d)?'ho':'L'}" colspan="${st.length}">${esc(ctx(M,d))}`:st.map(s=>{const x=cellOf(M,s.id,d);return`<td class="${kind(x)} ${M.lock[s.id+'_'+d]?'lk':''}"><button ${mgr()?'':'tabindex="-1"'} data-a="cell" data-v="${esc(s.id)}" data-d="${d}">${esc(show(vis(x,s.id)))}</button>`}).join('')}`}).join('')}</tbody><tbody class="sm">${gsum(M,st)}</tbody></table></div>`}
 let stale=false;
 function render(){cc.clear();try{badge()}catch{}const a=document.activeElement;if($('main').contains(a)&&/INPUT|SELECT/.test(a.tagName)){stale=true;return}stale=false;
-  if(!R.tok)return loginV();const w=$('who');w.hidden=false;w.textContent=R.me?.name||'帳號';
+  if(!R.tok)return loginV();const w=$('who');w.hidden=false;w.textContent=R.me?.name||'帳號';$('sy').hidden=false;syT();
   const T=tabs();if(!T.some(t=>t[0]===U.tab))U.tab='cal';const n=mgr()?Object.values(D.reqs).filter(r=>r.st==='wait').length:0;
   $('nav').innerHTML=T.map(([k,t])=>`<button data-a="tab" data-v="${k}" class="${U.tab===k?'on':''}" ${U.tab===k?'aria-current="page"':''}>${t}${k==='req'&&n?`<b>${n}</b>`:''}${k==='me'&&isS()&&needAck(M0(),U.who)?'<b>新</b>':''}</button>`).join('');
   if(!db||!['staff','doctors','months'].every(k=>got[k])){$('main').innerHTML=`<div class="note">${fail||'正在讀取班表…'}</div>`;return}
@@ -473,7 +473,7 @@ const act={
   aok(){const M=cp(M0()),n=(Math.max(0,parseInt(sh.n)||0))*sh.sg;M.adj??={};if(n)M.adj[sh.id]={n,why:sh.why.trim()};else delete M.adj[sh.id];propose(M,`調整 ${nm(sh.id)} 的應上診次${sh.why.trim()?'：'+sh.why.trim():''}`)},
   async saveweek(){const w={};for(let i=1;i<7;i++)w[i]=[0,1,2].map(j=>Math.max(0,parseInt($('w'+i+j).value)||0));try{await Promise.all([put('conf/main',{...(D.conf.main||{}),week:w}),log('修改每週固定人數')]);toast('已儲存')}catch{}}
 };
-Object.assign(act,{me(){sh={k:'me'};openSheet()},out(){(PS.on()?pushOff().catch(()=>{}):Promise.resolve()).then(()=>signOut())},
+Object.assign(act,{me(){sh={k:'me'};openSheet()},syn(){syncNow()},out(){(PS.on()?pushOff().catch(()=>{}):Promise.resolve()).then(()=>signOut())},
   async pon(v,b){b.disabled=true;b.textContent='設定中…';try{await pushOn();toast('通知已開啟')}catch(e){toast(e.message)}if(sh?.k==='me')openSheet()},
   async poff(v,b){b.disabled=true;try{await pushOff();toast('已關閉通知')}catch(e){toast(e.message)}if(sh?.k==='me')openSheet()},
   async ptest(v,b){b.disabled=true;try{const x=await call('pushtest');toast(x.sent?'已送出，幾秒內會收到':'沒有送出，請先關閉再重新開啟通知')}catch(e){toast(e.message)}b.disabled=false},pwo(){sh={k:'pw'};openSheet()},
@@ -528,23 +528,23 @@ async function call(action,data={}){if(!API)throw new Error('系統還沒設定�
     throw Object.assign(new Error(x.error==='conflict'?'別人剛改過這份資料，已換成最新內容，請再改一次':/Service|Exception|timed? ?out|lock/i.test(x.error)?'Google 暫時忙碌，請再試一次':x.error),{code:x.error})}
   return x}
 // 收到雲端內容：整份換新，畫面重畫
-function take(x){if(x.me){R.me=x.me;U.who=x.me.mgr?'mgr':x.me.id}R.rev=x.rev;if(!x.docs)return;
+function take(x){if(x.me){R.me=x.me;U.who=x.me.mgr?'mgr':x.me.id}R.rev=x.rev;R.syncAt=Date.now();setTimeout(syT);if(!x.docs)return;
   R.docs={};R.ver={};for(const[p,[v,d]]of Object.entries(x.docs)){R.docs[p]=d;R.ver[p]=v}for(const[p,d]of Object.entries(x.logs||{}))R.docs[p]=d;spread();
   store.set('sm_data',JSON.stringify({me:R.me,docs:R.docs}))}
 function spread(){for(const c of Object.keys(D)){D[c]={};got[c]=1}for(const[p,d]of Object.entries(R.docs)){const[c,id]=p.split('/');if(D[c])D[c][id]=cp(d)}render();keepTok()}
 async function sync(full){if(!R.tok||R.busy||R.q.length||R.syncing)return;R.syncing=1;const tok=R.tok;
-  try{const x=await call('sync',{since:full||R.need?-1:R.rev});if(tok!==R.tok||R.busy||R.q.length)return;take(x);R.need=0;stat2();setTimeout(()=>pullSheets(),300)}
+  try{const x=await call('sync',{since:full||R.need?-1:R.rev});if(tok!==R.tok||R.busy||R.q.length)return;take(x);R.need=0;stat2();R.syncAt=Date.now();syT();setTimeout(()=>pullSheets(),300)}
   catch(e){if(R.tok)stat2(e.net?'離線中，顯示上次的班表':e.message,1);if(!got.months){fail=esc(e.message);render()}}finally{R.syncing=0}}
 let ft;function queue(path,v){return new Promise((ok,no)=>{R.q.push({path,v,ok,no});clearTimeout(ft);ft=setTimeout(flush,20)})}
 async function flush(){if(R.busy||!R.q.length)return;if(R.rev<0){const e=new Error('班表還在更新，請稍等幾秒再改');R.q.splice(0).forEach(o=>o.no(e));spread();sync(1);return}R.busy=1;const L=R.q.splice(0,30);stat2('儲存中…');
   try{const x=await call('write',{since:R.rev,ops:L.map(o=>({path:o.path,v:o.v,base:R.ver[o.path]||0}))});
     for(const o of L){if(o.v===null){delete R.docs[o.path];delete R.ver[o.path]}else R.docs[o.path]=cp(o.v)}Object.assign(R.ver,x.vers);R.busy=0;
     if(x.docs&&!R.q.length)take(x);else{if(x.docs)R.need=1;R.rev=x.rev;store.set('sm_data',JSON.stringify({me:R.me,docs:R.docs}))}
-    stat2();L.forEach(o=>o.ok())}
+    stat2();R.syncAt=Date.now();syT();L.forEach(o=>o.ok())}
   catch(e){R.busy=0;const rest=R.q.splice(0);[...L,...rest].forEach(o=>o.no(e));if(R.tok){spread();stat2('剛才的修改沒有存到',1);await sync(1);if(!$('st').className)stat2()}}
   if(R.q.length)flush()}
 function signOut(msg){R.tok='';R.me=null;R.rev=-1;R.docs={};R.ver={};R.q.splice(0).forEach(o=>o.no(new Error('請重新登入')));store.set('sm_tok','');store.set('sm_data','');Object.keys(D).forEach(k=>{D[k]={};delete got[k]});if($('dlg').open)$('dlg').close();U.tab='cal';stat2();R.msg=msg||'';loginV()}
-function loginV(){$('who').hidden=true;$('nav').innerHTML='';if($('lu'))return;
+function loginV(){$('who').hidden=true;$('sy').hidden=true;$('nav').innerHTML='';if($('lu'))return;
   $('main').innerHTML=`<form class="login" id="lf"><img src="icons/icon-192.png" alt=""><h2>登入線上排班</h2><label>帳號（姓名）<input id="lu" autocomplete="username" autocapitalize="off" required></label><label>密碼<input id="lp" type="password" autocomplete="current-password" required></label><button class="p" id="lb">登入</button><p class="er" id="le" role="alert">${esc(R.msg||'')}</p><p class="s">第一次使用或忘記密碼，請找主管設定。</p></form>`;
   $('lf').addEventListener('submit',async e=>{e.preventDefault();const b=$('lb');b.disabled=true;b.textContent='登入中…';$('le').textContent='';
     try{const x=await call('login',{user:$('lu').value.trim(),pass:$('lp').value});R.tok=x.token;R.msg='';store.set('sm_tok',x.token);$('main').innerHTML='';document.activeElement?.blur();take(x);if(x.me.must){sh={k:'pw',must:1};openSheet()}}
@@ -663,6 +663,11 @@ async function pullSheets(force,only,noExp){if(!R.me?.mgr||pulling||R.busy||R.q.
       toast(`已同步雲端試算表 ${L.length} 處修改${W.length?`，${W.length} 處看不懂沒同步`:''}`);if(!noExp)await expNow(it.ym).catch(()=>{})}
     if(ack.length)await call('pull',{ack:ack.map(a=>({ym:a.ym,mod:a.mod}))}).catch(()=>{})}
   catch(e){console.warn('同步試算表失敗',e)}finally{pulling=0}}
+
+/* ---------- 頁首的同步時間和同步按鍵 ---------- */
+function syT(){const e=$('syt');if(!e||$('sy').classList.contains('on'))return;const t=R.syncAt;e.textContent=t?'同步 '+new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false}):'尚未同步';$('sy').title=t?'上次和雲端同步：'+new Date(t).toLocaleString('zh-TW',{hour12:false})+'，按一下立刻同步':'按一下和雲端同步'}
+async function syncNow(){const b=$('sy');if(b.classList.contains('on'))return;if(R.busy||R.q.length)return toast('還在儲存，請稍等幾秒');b.classList.add('on');$('syt').textContent='同步中…';const was=R.syncAt;
+  try{while(R.syncing)await new Promise(r=>setTimeout(r,200));await sync(1);if(R.me?.mgr)await pullSheets(1);toast(R.syncAt&&R.syncAt!==was?'已和雲端同步':'同步沒有成功，請確認網路後再試')}finally{b.classList.remove('on');syT()}}
 
 self.__t={call,expSheets,pullSheets,sheetMerge,show,cellOf,staffOf,nm,drs,issues,lostList,used,setTrip,setTy,unTrip,skip:()=>put('months/'+U.ym,{...M0(),step:4}),base,need,carry,next,solve,teamOf,team,solverInput,applySol,issues,stat,diff,get D(){return D},staffOf,blank,roles};
 start();
