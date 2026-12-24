@@ -300,13 +300,14 @@ function export_(d) {
   const P = PropertiesService.getScriptProperties(), done = t => P.setProperty('EXP_' + d.ym, JSON.stringify({ t: t, id: file.getId() }));
   // 同一份檔、版面沒變：只改線上有變的格子，而且別人剛在試算表改過的格子不蓋掉
   const inc = inc_(ss, d.sheets);
-  if (inc) { done(inc.pend ? 0 : Date.now()); return exportOut_(file, folder, name, d); }
+  if (inc) { dv_(ss, d.sheets); done(inc.pend ? 0 : Date.now()); return exportOut_(file, folder, name, d); }
   const meta = JSON.parse(P.getProperty('EXP_' + d.ym) || 'null');
   if (meta && !d.force && ss.getSheetByName(SNAP) && file.getLastUpdated().getTime() > meta.t + 10000) throw new Error('sheet_changed');
   const old = ss.getSheets(), tag = '~' + Date.now();
   old.forEach((s, i) => s.setName(tag + i));
   d.sheets.forEach((x, i) => fill_(ss.insertSheet(clean_(x.name), i), x));
   old.forEach(s => ss.deleteSheet(s));
+  dv_(ss, d.sheets);
   snap_(ss);
   ss.setActiveSheet(ss.getSheets()[0]);
   SpreadsheetApp.flush();
@@ -345,7 +346,7 @@ function fill_(sh, x) {
 const SNAP = '_同步用（請勿修改）';
 function grid_(ss) {
   const o = {};
-  ss.getSheets().forEach(sh => { const n = sh.getName(); if (n !== SNAP && n.charAt(0) !== '~') o[n] = sh.getDataRange().getDisplayValues(); });
+  ss.getSheets().forEach(sh => { const n = sh.getName(); if (n.charAt(0) !== '_' && n.charAt(0) !== '~') o[n] = sh.getDataRange().getDisplayValues(); });
   return o;
 }
 function snapGet_(ss) { const sn = ss.getSheetByName(SNAP); if (!sn) return null; try { return JSON.parse(sn.getRange(1, 1, 1, sn.getLastColumn()).getValues()[0].join('')); } catch (e) { return null; } }
@@ -406,6 +407,26 @@ function pull_(d) {
     list.push({ ym: ym, mod: mod, before: before, now: grid_(ss) });
   });
   return { ok: true, list: list };
+}
+
+/* ---------- 週分工表的下拉選單（選單內容放在隱藏分頁，用公式扣掉同一班已經選過的人） ---------- */
+const DVS = '_下拉選單（請勿修改）';
+function dv_(ss, sheets) {
+  const all = []; sheets.forEach(x => (x.dv || []).forEach(v => { const f = String(v[2] || ''); if (f.charAt(0) === '=' && f.length < 5000 && !/IMPORT|HYPERLINK|WEBSERVICE|IMAGE|QUERY|GOOGLEFINANCE/i.test(f)) all.push([x.name, v[0], v[1], f]); }));
+  let H = ss.getSheetByName(DVS);
+  if (!all.length) { if (H) ss.deleteSheet(H); return; }
+  if (!H) { H = ss.insertSheet(DVS, ss.getSheets().length); H.hideSheet(); }
+  H.clear();
+  const R = 25; if (H.getMaxColumns() < all.length) H.insertColumnsAfter(H.getMaxColumns(), all.length - H.getMaxColumns()); if (H.getMaxRows() < R) H.insertRowsAfter(H.getMaxRows(), R - H.getMaxRows());
+  H.getRange(1, 1, 1, all.length).setFormulas([all.map(a => a[3])]);
+  const by = {}; all.forEach((a, i) => (by[a[0]] = by[a[0]] || []).push([a[1], a[2], i + 1]));
+  Object.keys(by).forEach(n => {
+    const sh = ss.getSheetByName(n); if (!sh) return;
+    const L = by[n], rMax = Math.max.apply(null, L.map(x => x[0])), cMax = Math.max.apply(null, L.map(x => x[1]));
+    const g = Array.from({ length: rMax }, () => Array(cMax).fill(null));
+    L.forEach(x => { g[x[0] - 1][x[1] - 1] = SpreadsheetApp.newDataValidation().requireValueInRange(H.getRange(1, x[2], R, 1), true).setAllowInvalid(true).setHelpText('只會列出這一班有上班、會做這個工作的助理；同一班選過的人不會再出現').build(); });
+    sh.getRange(1, 1, rMax, cMax).setDataValidations(g);
+  });
 }
 
 /* ---------- 小工具 ---------- */
