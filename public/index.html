@@ -561,13 +561,17 @@ const newPw=()=>String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+1000
 const KC={O:'#ffffff',T:'#ecc3f3',Y:'#53637a',S:'#7fb8f8',L:'#dfe5ee',F:'#ff9d7a',A:'#ffe08a',N:'#ffd0bb',E:'#d3d6fa'},HC='#d3e3f8';
 function expSheets(M){const st=staffOf(M),n=st.length,ds=days(M.ym),ttl=`板橋尚美牙醫診所　${+M.ym.slice(0,4)} 年 ${+M.ym.slice(5)} 月`,tail=M.status==='pub'?'':'（草稿，尚未發布）',stamp=`匯出時間：${new Date().toLocaleString('zh-TW',{hour12:false})}`;
   const dc=d=>hol(M.ym,d)?'#f6b4c0':wd(M.ym,d)===0?'#fbcfd9':wd(M.ym,d)===6?'#d3e8ff':'#ffffff',sheet=(name,t,head,w,fc=1)=>({name,rows:[[ttl+' '+t+tail],[stamp],head],bg:[['#ffffff'],['#ffffff'],head.map(()=>HC)],head:2,w,fc,red:[]}),add=(S,r,b)=>{S.rows.push(r);S.bg.push(b||r.map(()=>'#ffffff'))};
-  const A=Object.assign(sheet('月班表','班表',['日期','星期',...st.map(s=>s.name),'備註'],[64,48,...st.map(()=>72),150],2),{fg:[]}),X=st.map(s=>nums(M,s));
+  const A=Object.assign(sheet('月班表','班表',['日期','星期',...st.map(s=>s.name),'備註',...SH.map(s=>s+'班人數')],[64,48,...st.map(()=>72),150,64,64,64],2),{fg:[],dv:[],cf2:[],fx:[]}),X=st.map(s=>nums(M,s));
+  // 月班表的班別做成下拉選單；底色跟著選的班別自動變
+  const MO=['早午','午晚','早午晚','早','午','晚','休','排休','特休',...LV.filter(t=>t!=='排休'&&t!=='特休'&&t!=='請假')],C2=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s},ZL=C2(2),ZR=C2(n+1),NC=n+4;
   for(const d of ds){const cl=closed(M,d),c=st.map(s=>cl?'':cellOf(M,s.id,d)),sp=spT(M,d),note=[sp?sp[1]:cl&&cl!=='週日'?'休診：'+cl:hol(M.ym,d)||''].filter(Boolean).join('、');c.forEach((v,i)=>{if(v==='颱風假')A.red.push([A.rows.length+1,i+3])});
-    const n0=c.length+3;if(cl){add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(()=>'假日'),note],Array(n0).fill('#fde9c4'));A.fg[A.rows.length-1]=['#000000','#000000',...c.map(()=>'#c62828'),'#000000'];continue}
-    const gr=v=>v==='排休'||v==='',bgc=v=>gr(v)?'#e2efda':v==='特休'?'#ffff4d':'AENF'.includes(kind(v))?'#ffffff':KC[kind(v)];add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(v=>show(v)),note],[dc(d),dc(d),...c.map(bgc),'#ffffff']);A.fg[A.rows.length-1]=['#000000','#000000',...c.map(v=>gr(v)?'#2e8b3e':'#000000'),'#000000']}
+    const n0=c.length+3;if(cl){add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(()=>'假日'),note,'','',''],[...Array(n0).fill('#fde9c4'),'#fde9c4','#fde9c4','#fde9c4']);A.fg[A.rows.length-1]=['#000000','#000000',...c.map(()=>'#c62828'),'#000000'];continue}
+    const r=A.rows.length+1,hc=SH.map(x=>{const nd=need(M,d,x),k=on(M,d,x).length,f=`SUMPRODUCT(--ISNUMBER(SEARCH("${x}",${ZL}${r}:${ZR}${r})))`;return[nd?(k<nd?'缺'+(nd-k):k+'/'+nd):k?k+'/0':'',nd?`=IF(${f}<${nd},"缺"&(${nd}-${f}),${f}&"/${nd}")`:`=IF(${f}=0,"",${f}&"/0")`]});
+    add(A,[md(M.ym,d),WD[wd(M.ym,d)],...c.map(v=>show(v)),note,...hc.map(x=>x[0])],[dc(d),dc(d),...c.map(()=>'#ffffff'),'#ffffff','#ffffff','#ffffff','#ffffff']);A.fg[A.rows.length-1]=['#000000','#000000',...c.map(()=>'#000000'),'#000000'];hc.forEach((x,k)=>A.fx.push([r,NC+k,x[1]]));c.forEach((v,i)=>A.dv.push([r,i+3,MO,'選班別：早午、午晚、早午晚、早、午、晚，或休假']))}
+  A.cf2=[{t:'特休',bg:'#ffff4d'},{t:'排休',bg:'#e2efda',fg:'#2e8b3e'},{t:'休',bg:'#e2efda',fg:'#2e8b3e'},{t:'颱風假',bg:KC.Y,fg:'#c62828'},...LV.filter(t=>!['排休','特休'].includes(t)).map(t=>({t,bg:KC[kind(t)]}))].map(x=>({...x,r:4,c:3,h:ds.length,w:n})).concat([{p:'缺',bg:'#f8c7c7',fg:'#b00020',r:4,c:NC,h:ds.length,w:3}]);
   // 底下的統計用公式：在試算表改班別，數字會馬上跟著變
   const r1=4,r2=3+ds.length,CL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s},RG=i=>`${CL(i+2)}${r1}:${CL(i+2)}${r2}`,SHW=i=>ds.map(d=>closed(M,d)?'假日':show(cellOf(M,st[i].id,d))),
-    lt=t=>(t.match(/[早午晚]/g)||[]).length,cnt=(a,f)=>a.filter(f).length,LVX=LV.filter(t=>t!=='排休'),J=(k)=>k?(k>0?'+'+k:String(k)):'';A.fx=[];
+    lt=t=>(t.match(/[早午晚]/g)||[]).length,cnt=(a,f)=>a.filter(f).length,LVX=LV.filter(t=>t!=='排休'),J=(k)=>k?(k>0?'+'+k:String(k)):'';
   const FX={
     t:{v:q=>q.x.t,e:R=>`SUMPRODUCT(LEN(REGEXREPLACE(${R}&"","[^早午晚]","")))+2*COUNTIF(${R},"員旅")+COUNTIF(${R},"員旅1診")+2*COUNTIF(${R},"尾牙")+COUNTIF(${R},"尾牙1診")`,j:a=>a.reduce((s,t)=>s+lt(t),0)+2*cnt(a,t=>t==='員旅'||t==='尾牙')+cnt(a,t=>t==='員旅1診'||t==='尾牙1診')},
     full:{v:q=>q.x.full,e:R=>`COUNTIF(${R},"早午晚")`,j:a=>cnt(a,t=>t==='早午晚')},
@@ -629,7 +633,7 @@ const pushV=()=>{if(!R.me?.mgr)return'';let b;
 /* ---------- 雲端試算表改過的地方，同步回線上排班 ---------- */
 const parseCell=t=>{t=String(t??'').replace(/\s/g,'');if(!t||t==='休')return'';if(/^[早午晚]+$/.test(t))return SH.filter(s=>t.includes(s)).join('');const m=t.match(/^(員旅|尾牙)([12])?診?$/);if(m)return m[1]+(m[2]==='1'?'1':'');return LV.includes(t)?t:null};
 const stripN=t=>String(t||'').replace(/（.*?）|\(.*?\)/g,'').trim();
-function monthGrid(rows,M){const H=rows[2]||[],o={};for(let r=3;r<rows.length;r++){const m=String(rows[r][0]||'').match(/^(\d+)\/(\d+)$/);if(!m||+m[1]!==+M.ym.slice(5))continue;const d=+m[2];for(let c=2;c<H.length;c++){const n=String(H[c]||'').trim();if(n&&n!=='備註')(o[d]??={})[n]=String(rows[r][c]??'').trim()}}return o}
+function monthGrid(rows,M){const H=rows[2]||[],o={};for(let r=3;r<rows.length;r++){const m=String(rows[r][0]||'').match(/^(\d+)\/(\d+)$/);if(!m||+m[1]!==+M.ym.slice(5))continue;const d=+m[2];for(let c=2;c<H.length;c++){const n=String(H[c]||'').trim();if(n&&n!=='備註'&&!/班人數$/.test(n))(o[d]??={})[n]=String(rows[r][c]??'').trim()}}return o}
 function weekGrid(rows,M,o={}){const H=rows[2]||[],cols=[];for(let c=1;c<H.length;c+=2){const m=String(H[c]||'').match(/^(\d+)\/(\d+)/);if(m&&+m[1]===+M.ym.slice(5))cols.push([c,+m[2]])}
   let sec='';for(let r=3;r<rows.length;r++){const a=String(rows[r][0]||'').trim();if(a)sec=a;if(!SH.includes(sec))continue;for(const[c,d]of cols){((o[d]??={})[sec]??=[]).push([String(rows[r][c]??'').trim(),String(rows[r][c+1]??'').trim()])}}return o}
 function blockOf(P){const o={docs:[],jobs:{}},LB={'櫃檯':1,'流動':1,'諮詢':1,'支援':1,'支援（未安排）':1};let cur=null,doc=null;
@@ -647,7 +651,7 @@ function sheetMerge(M0,x){const M=cp(M0),st=staffOf(M),byN=Object.fromEntries(st
   const mB=monthGrid(B['月班表']||[],M),mN=monthGrid(N['月班表']||[],M);
   for(const d in mN)for(const n in mN[d]){const b=mB[d]?.[n],v=mN[d][n];if(b===undefined||b===v)continue;const p=byN[n],dd=+d;if(!p){W.push(`${md(M.ym,dd)} 找不到「${n}」`);continue}
     if(closed(M,dd)){W.push(`${md(M.ym,dd)} 是休診日，${n} 的「${v}」沒有同步`);continue}const c=parseCell(v);if(c===null){W.push(`${md(M.ym,dd)} ${n} 的「${v}」看不懂，沒有同步`);continue}
-    const now=show(cellOf(M,p.id,dd));if(now!==b&&!sheetNewer)continue;if(show(c)===now)continue;setCell(M,p.id,dd,c);L.push(`${md(M.ym,dd)} ${n}：${now} → ${show(c)}`)}
+    const now=show(cellOf(M,p.id,dd));if(now!==b&&!sheetNewer)continue;if(show(c)===now)continue;setCell(M,p.id,dd,c);(M.lock??={})[p.id+'_'+dd]=1;L.push(`${md(M.ym,dd)} ${n}：${now} → ${show(c)}`)}
   let wB={},wN={};for(const k in B)if(k.startsWith('第'))weekGrid(B[k],M,wB);for(const k in N)if(k.startsWith('第'))weekGrid(N[k],M,wN);
   for(const d in wN)for(const s of SH){const dd=+d;if(closed(M,dd))continue;const b=blockOf(wB[d]?.[s]),n=blockOf(wN[d]?.[s]);if(JSON.stringify(b)===JSON.stringify(n))continue;
     for(const dn of new Set([...b.docs,...n.docs])){const inB=b.docs.includes(dn),inN=n.docs.includes(dn);if(inB===inN)continue;const q=drN[dn];if(!q){W.push(`${md(M.ym,dd)} ${s}班找不到「${dn}」醫師`);continue}if(drs(M,dd,s).includes(q.id)!==inN){docFlip(M,dd,s,q.id);L.push(`${md(M.ym,dd)} ${s}班 ${inN?'加入':'取消'} ${dn}醫師看診`)}}

@@ -420,12 +420,14 @@ function dv_(ss, sheets) {
     if (L.length) {
       const rMax = Math.max.apply(null, L.map(v => v[0])), cMax = Math.max.apply(null, L.map(v => v[1]));
       const g = Array.from({ length: rMax }, () => Array(cMax).fill(null));
-      L.forEach(v => { g[v[0] - 1][v[1] - 1] = SpreadsheetApp.newDataValidation().requireValueInList(v[2].map(t => String(t).slice(0, 60)).slice(0, 40), true).setAllowInvalid(true).setHelpText('選這一班的助理；選了別格的人，兩人會自動對調').build(); });
+      const B = {}; L.forEach(v => { const k = v[2].join('|') + '#' + (v[3] || ''); g[v[0] - 1][v[1] - 1] = B[k] || (B[k] = SpreadsheetApp.newDataValidation().requireValueInList(v[2].map(t => String(t).slice(0, 60)).slice(0, 40), true).setAllowInvalid(true).setHelpText(v[3] || '選這一班的助理；選了別格的人，兩人會自動對調').build()); });
       sh.getRange(1, 1, rMax, cMax).setDataValidations(g);
     }
+    const C2 = (x.cf2 || []).map(b => { const rg = sh.getRange(b.r, b.c, b.h, b.w); let q = SpreadsheetApp.newConditionalFormatRule().setRanges([rg]); q = b.p ? q.whenTextStartsWith(b.p) : q.whenTextEqualTo(b.t); if (b.bg) q = q.setBackground(b.bg); if (b.fg) q = q.setFontColor(b.fg); return q.build(); });
+    if (C2.length && !(x.cf && x.cf.length)) sh.setConditionalFormatRules(C2);
     if (x.cf && x.cf.length) {
-      const rules = x.cf.map(b => { const c = colL_(b[1]), a = c + b[0], z = c + '$' + b[0] + ':' + c + '$' + (b[0] + b[2] - 1);
-        return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(' + a + '<>"",' + a + '<>"還沒排",COUNTIF(' + z + ',REGEXREPLACE(' + a + ',"（.*$","")&"*")>1)').setBackground('#f8c7c7').setFontColor('#b00020').setRanges([sh.getRange(b[0], b[1], b[2], 1)]).build(); });
+      const rules = C2.concat(x.cf.map(b => { const c = colL_(b[1]), a = c + b[0], z = c + '$' + b[0] + ':' + c + '$' + (b[0] + b[2] - 1);
+        return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(' + a + '<>"",' + a + '<>"還沒排",COUNTIF(' + z + ',REGEXREPLACE(' + a + ',"（.*$","")&"*")>1)').setBackground('#f8c7c7').setFontColor('#b00020').setRanges([sh.getRange(b[0], b[1], b[2], 1)]).build(); }));
       sh.setConditionalFormatRules(rules);
     }
   });
@@ -447,7 +449,7 @@ function trig_(ym, id) {
 function monthEdit_(e, sh, row, col) {
   if (row < 4 || col < 3) return;
   const md = String(sh.getRange(row, 1).getDisplayValue()).trim(), name = String(sh.getRange(3, col).getDisplayValue()).trim();
-  if (!/^\d+\/\d+$/.test(md) || !name || name === '備註') return;
+  if (!/^\d+\/\d+$/.test(md) || !name || name === '備註' || /班人數$/.test(name)) return;
   const sft = v => { v = String(v || ''); return /[早午晚]/.test(v) && !/休|假/.test(v) ? ['早', '午', '晚'].filter(x => v.indexOf(x) >= 0) : []; };
   const was = sft(e.oldValue), now = sft(e.value == null ? sh.getRange(row, col).getDisplayValue() : e.value);
   const gone = was.filter(x => now.indexOf(x) < 0), add = now.filter(x => was.indexOf(x) < 0);
