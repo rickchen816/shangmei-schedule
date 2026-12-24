@@ -297,6 +297,12 @@ function export_(d) {
   if (!file && (file = sheetIn_(folder_(), name))) file.moveTo(folder);
   if (file) ss = SpreadsheetApp.openById(file.getId());
   else { ss = SpreadsheetApp.create(name); file = DriveApp.getFileById(ss.getId()); file.moveTo(folder); ss.setSpreadsheetTimeZone(TZ); }
+  const P = PropertiesService.getScriptProperties(), done = t => P.setProperty('EXP_' + d.ym, JSON.stringify({ t: t, id: file.getId() }));
+  // 同一份檔、版面沒變：只改線上有變的格子，而且別人剛在試算表改過的格子不蓋掉
+  const inc = inc_(ss, d.sheets);
+  if (inc) { done(inc.pend ? 0 : Date.now()); return exportOut_(file, folder, name, d); }
+  const meta = JSON.parse(P.getProperty('EXP_' + d.ym) || 'null');
+  if (meta && !d.force && ss.getSheetByName(SNAP) && file.getLastUpdated().getTime() > meta.t + 10000) throw new Error('sheet_changed');
   const old = ss.getSheets(), tag = '~' + Date.now();
   old.forEach((s, i) => s.setName(tag + i));
   d.sheets.forEach((x, i) => fill_(ss.insertSheet(clean_(x.name), i), x));
@@ -304,7 +310,10 @@ function export_(d) {
   snap_(ss);
   ss.setActiveSheet(ss.getSheets()[0]);
   SpreadsheetApp.flush();
-  PropertiesService.getScriptProperties().setProperty('EXP_' + d.ym, JSON.stringify({ t: Date.now(), id: file.getId() }));
+  done(Date.now());
+  return exportOut_(file, folder, name, d);
+}
+function exportOut_(file, folder, name, d) {
   const id = file.getId(), out = { ok: true, name: name, url: 'https://docs.google.com/spreadsheets/d/' + id + '/edit', folder: folder.getUrl(), at: now_() };
   if (d.file) {
     const r = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
@@ -336,8 +345,45 @@ function fill_(sh, x) {
 const SNAP = '_同步用（請勿修改）';
 function grid_(ss) {
   const o = {};
-  ss.getSheets().forEach(sh => { const n = sh.getName(); if (n === '月班表' || n.indexOf('第') === 0) { const r = sh.getDataRange(); o[n] = r.getDisplayValues(); } });
+  ss.getSheets().forEach(sh => { const n = sh.getName(); if (n !== SNAP && n.charAt(0) !== '~') o[n] = sh.getDataRange().getDisplayValues(); });
   return o;
+}
+function snapGet_(ss) { const sn = ss.getSheetByName(SNAP); if (!sn) return null; try { return JSON.parse(sn.getRange(1, 1, 1, sn.getLastColumn()).getValues()[0].join('')); } catch (e) { return null; } }
+function snapPut_(ss, o) {
+  const sn = ss.getSheetByName(SNAP), c = chunks_(JSON.stringify(o));
+  sn.clearContents(); sn.getRange(1, 1, 1, c.length).setNumberFormat('@').setValues([c]);
+}
+/** 逐格更新。版面不同（列數或分頁不一樣）就回傳 null，改成整份重做。 */
+function inc_(ss, sheets) {
+  const S = snapGet_(ss); if (!S) return null;
+  const W = sheets.map(x => {
+    const sh = ss.getSheetByName(String(x.name)), B = S[x.name];
+    if (!sh || !B || B.length !== x.rows.length) return null;
+    const C = Math.max.apply(null, x.rows.map(r => r.length)); if ((B[0] || []).length !== C) return null;
+    return { x: x, sh: sh, B: B, C: C };
+  });
+  if (W.some(w => !w)) return null;
+  let n = 0, pend = 0; const todo = [];
+  W.forEach(w => {
+    const x = w.x, cur = w.sh.getRange(1, 1, x.rows.length, w.C).getDisplayValues(), key = (r, c) => r + ',' + c;
+    const fx = {}; (x.fx || []).forEach(f => { fx[key(f[0], f[1])] = 1; });
+    const bd = {}; (x.bd || []).forEach(p => { bd[key(p[0], p[1])] = 1; });
+    const wh = {}; (x.red || []).forEach(p => { wh[key(p[0], p[1])] = 1; });
+    for (let r = 0; r < x.rows.length; r++) for (let c = 0; c < w.C; c++) {
+      const was = w.B[r][c], now = cur[r][c];
+      if (fx[key(r + 1, c + 1)]) continue;
+      if (now !== was) pend++;
+      const v = x.rows[r][c] === undefined ? '' : x.rows[r][c], sv = String(v);
+      if (sv === was) continue;
+      if (now !== was) continue; // 試算表上剛被改過：留給下次同步，不蓋掉
+      todo.push([w, r, c, v, (x.bg[r] || [])[c] || '#ffffff', wh[key(r + 1, c + 1)] ? '#ffffff' : ((x.fg && x.fg[r]) || [])[c] || '#000000', bd[key(r + 1, c + 1)] || r === x.head]);
+      w.B[r][c] = sv; n++;
+    }
+  });
+  if (todo.length > 400) return null;
+  todo.forEach(t => { const g = t[0].sh.getRange(t[1] + 1, t[2] + 1); g.setValue(typeof t[3] === 'number' ? t[3] : String(t[3])).setBackground(t[4]).setFontColor(t[5]).setFontWeight(t[6] ? 'bold' : 'normal'); });
+  if (n) { SpreadsheetApp.flush(); snapPut_(ss, S); }
+  return { n: n, pend: pend };
 }
 function snap_(ss) {
   const old = ss.getSheetByName(SNAP); if (old) ss.deleteSheet(old);
