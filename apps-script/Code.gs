@@ -402,9 +402,9 @@ function pull_(d) {
     if (!/^\d{4}-\d{2}$/.test(ym)) return;
     const m = JSON.parse(P.getProperty('EXP_' + ym) || 'null'); if (!m) return;
     let f; try { f = DriveApp.getFileById(m.id); if (f.isTrashed()) return; } catch (e) { return; }
-    const mod = f.getLastUpdated().getTime(); if (mod <= m.t + 10000) return;
+    const mod = f.getLastUpdated().getTime(); if (!d.all && mod <= m.t + 10000) return;
     const ss = SpreadsheetApp.openById(m.id), sn = ss.getSheetByName(SNAP); if (!sn) return;
-    let before; try { before = JSON.parse(sn.getRange(1, 1, 1, sn.getLastColumn()).getValues()[0].join('')); } catch (e) { return; }
+    let before = {}; try { before = JSON.parse(sn.getRange(1, 1, 1, sn.getLastColumn()).getValues()[0].join('')); } catch (e) { if (!d.all) return; }
     list.push({ ym: ym, mod: mod, before: before, now: grid_(ss) });
   });
   return { ok: true, list: list };
